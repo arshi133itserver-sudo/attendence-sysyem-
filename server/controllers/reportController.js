@@ -394,3 +394,76 @@ exports.getEmployeeMonthlyReport = async (req, res) => {
     return res.status(500).json({ success: false, message: 'Failed to generate monthly report.', error: error.message });
   }
 };
+
+// 100% Read-Only: All Staff Monthly Presence & Duty Summary (No database modification)
+exports.getAllStaffMonthlySummary = async (req, res) => {
+  try {
+    const { month, department } = req.query; // YYYY-MM
+    if (!month || !month.match(/^\d{4}-\d{2}$/)) {
+      return res.status(400).json({ success: false, message: 'Valid month (YYYY-MM) is required.' });
+    }
+
+    let empQuery = { status: 'Active' };
+    if (department && department !== 'All') {
+      empQuery.department = department;
+    }
+
+    // Pure READ-ONLY find queries with .lean()
+    const employees = await Employee.find(empQuery).sort({ employeeId: 1 }).select('employeeId fullName department designation gender').lean();
+    const empIds = employees.map(e => e._id);
+
+    const attendances = await Attendance.find({
+      employee: { $in: empIds },
+      date: { $regex: `^${month}` }
+    }).select('employee date status totalWorkingMinutes sessions').lean();
+
+    const attMap = new Map();
+    attendances.forEach(a => {
+      if (!a.employee) return;
+      const eid = a.employee.toString();
+      if (!attMap.has(eid)) attMap.set(eid, []);
+      attMap.get(eid).push(a);
+    });
+
+    const staffSummaryList = employees.map(emp => {
+      const empAtts = attMap.get(emp._id.toString()) || [];
+      let presentDays = 0;
+      let absentDays = 0;
+      let halfDays = 0;
+      let totalMinutes = 0;
+
+      empAtts.forEach(att => {
+        if (att.status === 'Present' || att.status === 'Late' || (att.sessions && att.sessions.length > 0)) {
+          presentDays++;
+        } else if (att.status === 'Half-Day') {
+          halfDays++;
+        } else if (att.status === 'Absent') {
+          absentDays++;
+        }
+        totalMinutes += (att.totalWorkingMinutes || 0);
+      });
+
+      return {
+        employeeDbId: emp._id,
+        employeeId: emp.employeeId,
+        fullName: emp.fullName,
+        department: emp.department || 'General',
+        designation: emp.designation || 'Staff',
+        presentDays,
+        absentDays,
+        halfDays,
+        totalDutyMinutes: totalMinutes,
+        totalDutyHours: formatMinutes(totalMinutes)
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      month,
+      count: staffSummaryList.length,
+      data: staffSummaryList
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Failed to fetch summary.', error: error.message });
+  }
+};
