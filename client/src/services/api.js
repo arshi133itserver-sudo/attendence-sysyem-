@@ -131,7 +131,10 @@ export const reportApi = {
     return apiRequest(`/reports/date-wise${buildQueryString({ date, department, search })}`);
   },
   getMonthly: (employeeId, month) =>
-    apiRequest(`/reports/monthly?employeeId=${employeeId}&month=${month}`)
+    apiRequest(`/reports/monthly?employeeId=${employeeId}&month=${month}`),
+  getAllMonthlySummary: (month, department, search) => {
+    return apiRequest(`/reports/all-monthly-summary${buildQueryString({ month, department, search })}`);
+  }
 };
 
 export const settingsApi = {

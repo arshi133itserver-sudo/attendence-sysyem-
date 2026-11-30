@@ -394,3 +394,220 @@ exports.getEmployeeMonthlyReport = async (req, res) => {
     return res.status(500).json({ success: false, message: 'Failed to generate monthly report.', error: error.message });
   }
 };
+
+// Company-Wide All Staff Monthly Attendance & Duty Summary Report
+exports.getAllStaffMonthlySummary = async (req, res) => {
+  try {
+    const { month, department, search } = req.query; // month in format 'YYYY-MM'
+    if (!month || !month.match(/^\d{4}-\d{2}$/)) {
+      return res.status(400).json({ success: false, message: 'Valid month (YYYY-MM) is required.' });
+    }
+
+    // Security Check: Staff user can only see their own summary
+    let empQuery = { status: 'Active' };
+    if (req.user && req.user.role === 'staff') {
+      const staffEmpId = req.user.employee?._id || req.user.employee;
+      empQuery._id = staffEmpId;
+    } else {
+      if (department && department !== 'All') {
+        empQuery.department = department;
+      }
+      if (search) {
+        const regex = new RegExp(search.trim(), 'i');
+        empQuery.$or = [{ fullName: regex }, { employeeId: regex }, { department: regex }];
+      }
+    }
+
+    const employees = await Employee.find(empQuery).sort({ employeeId: 1 }).select('-profilePhoto').lean();
+    const empIds = employees.map(e => e._id);
+
+    const [settingDoc, holidays, attendances] = await Promise.all([
+      Setting.findOne().lean(),
+      Holiday.find({ date: { $regex: `^${month}` } }).lean(),
+      Attendance.find({
+        employee: { $in: empIds },
+        date: { $regex: `^${month}` }
+      }).lean()
+    ]);
+
+    const setting = settingDoc || { weeklyHolidays: [0], expectedWorkingHours: 8 };
+    const holidayDates = new Set(holidays.map(h => h.date));
+    const weeklyHolidays = setting.weeklyHolidays || [0];
+
+    // Get days in month
+    const [year, monthNum] = month.split('-').map(Number);
+    const daysInMonth = new Date(year, monthNum, 0).getDate();
+
+    // In-memory calculation for any uncalculated records
+    const { recalculateAttendance } = require('../services/attendanceCalculator');
+    for (const att of attendances) {
+      if (att.sessions && att.sessions.length > 0 && att.sessions[0].outTime && (!att.totalWorkingMinutes || att.totalWorkingMinutes === 0)) {
+        recalculateAttendance(att, setting, null);
+      }
+    }
+
+    // Index attendances by employeeId -> date -> att
+    const empAttMap = new Map();
+    attendances.forEach(att => {
+      const eIdStr = (att.employee?._id || att.employee)?.toString();
+      if (!eIdStr) return;
+      if (!empAttMap.has(eIdStr)) {
+        empAttMap.set(eIdStr, new Map());
+      }
+      empAttMap.get(eIdStr).set(att.date, att);
+    });
+
+    // Today's date to avoid marking future days as absent
+    const today = new Date();
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+    let totalCompanyDutyMinutes = 0;
+    let totalCompanyOvertimeMinutes = 0;
+    let totalCompanyPresentDays = 0;
+    let totalCompanyAbsentDays = 0;
+    let totalCompanyHalfDays = 0;
+    let totalCompanyLateDays = 0;
+
+    const staffReports = employees.map(emp => {
+      const eIdStr = emp._id.toString();
+      const attDatesMap = empAttMap.get(eIdStr) || new Map();
+      const expectedHours = emp.customWorkingHours || (emp.gender === 'Female' ? (setting.femaleExpectedWorkingHours || 7) : (setting.maleExpectedWorkingHours || 8));
+
+      let totalWorkingDays = 0;
+      let presentDays = 0;
+      let absentDays = 0;
+      let halfDays = 0;
+      let lateDays = 0;
+      let earlyArrivals = 0;
+      let earlyExits = 0;
+      let lateExits = 0;
+      let totalWorkingMinutes = 0;
+      let totalOvertimeMinutes = 0;
+      let holidayDays = 0;
+      let weekendDays = 0;
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = `${year}-${String(monthNum).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const dayDate = new Date(year, monthNum - 1, day);
+        const dayOfWeek = dayDate.getDay();
+        const isWeeklyOff = weeklyHolidays.includes(dayOfWeek);
+        const isPublicHoliday = holidayDates.has(dateStr);
+        const isFuture = dateStr > todayStr;
+
+        // Skip days before joining if joining date is specified
+        if (emp.joiningDate && dateStr < emp.joiningDate) {
+          continue;
+        }
+
+        const att = attDatesMap.get(dateStr);
+        const hasWorked = att && att.sessions && att.sessions.length > 0;
+
+        if (!isFuture) {
+          if (!isWeeklyOff && !isPublicHoliday) {
+            totalWorkingDays++;
+          } else if (hasWorked) {
+            totalWorkingDays++;
+          }
+        }
+
+        if (hasWorked) {
+          const minutesWorked = att.totalWorkingMinutes || 0;
+          totalWorkingMinutes += minutesWorked;
+
+          if (att.isLate) lateDays++;
+          if (att.isEarlyIn) earlyArrivals++;
+          if (att.isEarlyExit) earlyExits++;
+          if (att.isLateExit) lateExits++;
+
+          if (att.isOvertime) {
+            totalOvertimeMinutes += (att.overtimeMinutes || 0);
+          }
+
+          if (att.status === 'Half-Day') {
+            halfDays++;
+          } else {
+            presentDays++;
+          }
+        } else if (att && att.status === 'Absent') {
+          absentDays++;
+        } else if (att && att.status === 'Holiday') {
+          holidayDays++;
+        } else if (att && att.status === 'Weekend') {
+          weekendDays++;
+        } else if (isPublicHoliday) {
+          holidayDays++;
+        } else if (isWeeklyOff) {
+          weekendDays++;
+        } else if (!isFuture) {
+          absentDays++;
+        }
+      }
+
+      totalCompanyDutyMinutes += totalWorkingMinutes;
+      totalCompanyOvertimeMinutes += totalOvertimeMinutes;
+      totalCompanyPresentDays += presentDays;
+      totalCompanyAbsentDays += absentDays;
+      totalCompanyHalfDays += halfDays;
+      totalCompanyLateDays += lateDays;
+
+      const avgDailyMinutes = (presentDays + halfDays > 0)
+        ? Math.round(totalWorkingMinutes / (presentDays + halfDays))
+        : 0;
+
+      const attendancePercentage = totalWorkingDays > 0
+        ? Math.min(100, Math.round(((presentDays + halfDays * 0.5) / totalWorkingDays) * 100))
+        : 0;
+
+      return {
+        employeeDbId: emp._id,
+        employeeId: emp.employeeId,
+        fullName: emp.fullName,
+        department: emp.department,
+        designation: emp.designation,
+        gender: emp.gender || 'Male',
+        expectedHours,
+        totalWorkingDays,
+        presentDays,
+        absentDays,
+        halfDays,
+        lateDays,
+        holidayDays,
+        weekendDays,
+        totalWorkingMinutes,
+        totalWorkingHours: formatMinutes(totalWorkingMinutes),
+        avgDailyMinutes,
+        avgDailyHours: formatMinutes(avgDailyMinutes),
+        overtimeMinutes: totalOvertimeMinutes,
+        overtimeHours: formatMinutes(totalOvertimeMinutes),
+        attendancePercentage
+      };
+    });
+
+    const avgAttendancePercentage = staffReports.length > 0
+      ? Math.round(staffReports.reduce((acc, cur) => acc + cur.attendancePercentage, 0) / staffReports.length)
+      : 0;
+
+    return res.status(200).json({
+      success: true,
+      month,
+      daysInMonth,
+      totalEmployees: staffReports.length,
+      companySummary: {
+        totalStaff: staffReports.length,
+        totalWorkingDaysInMonth: staffReports.length > 0 ? staffReports[0].totalWorkingDays : 0,
+        totalCompanyDutyMinutes,
+        totalCompanyDutyHours: formatMinutes(totalCompanyDutyMinutes),
+        totalCompanyOvertimeMinutes,
+        totalCompanyOvertimeHours: formatMinutes(totalCompanyOvertimeMinutes),
+        totalPresentDays: totalCompanyPresentDays,
+        totalAbsentDays: totalCompanyAbsentDays,
+        totalHalfDays: totalCompanyHalfDays,
+        totalLateDays: totalCompanyLateDays,
+        avgAttendancePercentage
+      },
+      data: staffReports
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Failed to generate company monthly summary.', error: error.message });
+  }
+};
