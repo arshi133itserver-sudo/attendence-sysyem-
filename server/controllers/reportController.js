@@ -205,12 +205,14 @@ function computeEmployeeMonthMetrics({ year, monthNum, daysInMonth, todayStr, we
       isScheduledOff,
       isOffUnworked,
       isRegularAbsent,
-      isSandwiched: false
+      isSandwiched: false,
+      isPaidHoliday: false
     });
   }
 
-  // Sandwich Rule: If Absent on working day immediately BEFORE and AFTER a Holiday/Weekend block,
-  // the Holiday/Weekend working day(s) in between are also deducted as Absent.
+  // Evaluate contiguous Holiday/Weekend off-blocks:
+  // 1) Absent BEFORE & AFTER -> Sandwich Cut (counts as Absent, does NOT count in Duty Days)
+  // 2) Present BEFORE & AFTER (or not sandwiched with adjacent day present) -> Paid Holiday (counts in Duty Days)
   let i = 0;
   while (i < daySlots.length) {
     if (daySlots[i].isOffUnworked) {
@@ -220,14 +222,23 @@ function computeEmployeeMonthMetrics({ year, monthNum, daysInMonth, todayStr, we
       }
       const prevIdx = i - 1;
       const nextIdx = j + 1;
-      if (
-        prevIdx >= 0 &&
-        nextIdx < daySlots.length &&
-        daySlots[prevIdx].isRegularAbsent &&
-        daySlots[nextIdx].isRegularAbsent
-      ) {
+      const hasPrev = prevIdx >= 0 && !daySlots[prevIdx].isFuture;
+      const hasNext = nextIdx < daySlots.length && !daySlots[nextIdx].isFuture;
+
+      const prevAbsent = hasPrev && daySlots[prevIdx].isRegularAbsent;
+      const nextAbsent = hasNext && daySlots[nextIdx].isRegularAbsent;
+      const prevPresent = hasPrev && !daySlots[prevIdx].isRegularAbsent;
+      const nextPresent = hasNext && !daySlots[nextIdx].isRegularAbsent;
+
+      if (hasPrev && hasNext && prevAbsent && nextAbsent) {
+        // Sandwich Absent: Absent both before and after
         for (let k = i; k <= j; k++) {
           daySlots[k].isSandwiched = true;
+        }
+      } else if ((hasPrev && hasNext && !(prevAbsent && nextAbsent)) || (!hasPrev && nextPresent) || (!hasNext && prevPresent)) {
+        // Holiday / Weekend counts in Duty Days (unless boundary employee was absent on the only known adjacent day)
+        for (let k = i; k <= j; k++) {
+          daySlots[k].isPaidHoliday = true;
         }
       }
       i = j + 1;
@@ -236,10 +247,12 @@ function computeEmployeeMonthMetrics({ year, monthNum, daysInMonth, todayStr, we
     }
   }
 
+  let totalElapsedDays = 0;
   let totalWorkingDays = 0;
   let presentDays = 0;
   let absentDays = 0;
   let sandwichDays = 0;
+  let paidHolidayDays = 0;
   let halfDays = 0;
   let lateArrivals = 0;
   let earlyArrivals = 0;
@@ -250,7 +263,7 @@ function computeEmployeeMonthMetrics({ year, monthNum, daysInMonth, todayStr, we
   const dailyRecords = [];
 
   for (const slot of daySlots) {
-    const { dateStr, dayDate, isWeeklyOff, isPublicHoliday, isFuture, att, hasWorked, isScheduledOff, isSandwiched } = slot;
+    const { dateStr, dayDate, isWeeklyOff, isPublicHoliday, isFuture, att, hasWorked, isScheduledOff, isSandwiched, isPaidHoliday } = slot;
 
     let dayStatus = 'Absent';
     let inTime = '--:--';
@@ -260,6 +273,7 @@ function computeEmployeeMonthMetrics({ year, monthNum, daysInMonth, todayStr, we
     let overtime = 0;
 
     if (!isFuture) {
+      totalElapsedDays++;
       if (!isScheduledOff || hasWorked || isSandwiched) {
         totalWorkingDays++;
       }
@@ -294,6 +308,9 @@ function computeEmployeeMonthMetrics({ year, monthNum, daysInMonth, todayStr, we
       absentDays++;
       sandwichDays++;
       dayStatus = 'Absent';
+    } else if (isPaidHoliday) {
+      paidHolidayDays++;
+      dayStatus = (att && att.status === 'Holiday') || isPublicHoliday ? 'Holiday' : 'Weekend';
     } else if (att && att.status === 'Absent') {
       absentDays++;
       dayStatus = 'Absent';
@@ -317,6 +334,7 @@ function computeEmployeeMonthMetrics({ year, monthNum, daysInMonth, todayStr, we
       day: dayDate.toLocaleDateString('en-US', { weekday: 'short' }),
       status: dayStatus,
       isSandwich: isSandwiched,
+      isPaidHoliday,
       inTime,
       outTime,
       workingMinutes: minutesWorked,
@@ -333,13 +351,19 @@ function computeEmployeeMonthMetrics({ year, monthNum, daysInMonth, todayStr, we
     });
   }
 
-  const attendancePercentage = totalWorkingDays > 0
-    ? Math.min(100, Math.round(((presentDays + halfDays * 0.5) / totalWorkingDays) * 100))
+  // Total Duty Days = Present + Half-Day (0.5) + Paid Holidays/Weekends earned
+  const totalDutyDays = Number((presentDays + halfDays * 0.5 + paidHolidayDays).toFixed(1));
+
+  const attendancePercentage = totalElapsedDays > 0
+    ? Math.min(100, Math.round((totalDutyDays / totalElapsedDays) * 100))
     : 0;
 
   return {
+    totalElapsedDays,
     totalWorkingDays,
     presentDays,
+    paidHolidayDays,
+    totalDutyDays,
     absentDays,
     sandwichDays,
     halfDays,
@@ -554,9 +578,12 @@ exports.getAllStaffMonthlySummary = async (req, res) => {
         fullName: emp.fullName,
         department: emp.department || 'General',
         designation: emp.designation || 'Staff',
+        totalElapsedDays: metrics.totalElapsedDays,
         totalWorkingDays: metrics.totalWorkingDays,
         presentDays: metrics.presentDays,
         halfDays: metrics.halfDays,
+        paidHolidayDays: metrics.paidHolidayDays,
+        totalDutyDays: metrics.totalDutyDays,
         absentDays: metrics.absentDays,
         sandwichDays: metrics.sandwichDays,
         lateDays: metrics.lateArrivals,

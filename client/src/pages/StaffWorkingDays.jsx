@@ -186,11 +186,12 @@ export default function StaffWorkingDays() {
                   <th className="py-3 pl-6">S.No</th>
                   <th className="py-3">Staff Name & ID</th>
                   <th className="py-3">Department</th>
-                  <th className="py-3 text-center">Working Days</th>
                   <th className="py-3 text-center">Present (P)</th>
                   <th className="py-3 text-center">Half-Day (HD)</th>
+                  <th className="py-3 text-center">Paid Holidays</th>
                   <th className="py-3 text-center">Sandwich Cut</th>
                   <th className="py-3 text-center">Absent (A)</th>
+                  <th className="py-3 text-center">Total Duty Days</th>
                   <th className="py-3 text-center">Total Duty Hours</th>
                   <th className="py-3 pr-6 text-center">Attendance %</th>
                 </tr>
@@ -218,9 +219,6 @@ export default function StaffWorkingDays() {
                         {staff.designation}
                       </span>
                     </td>
-                    <td className="py-3 text-center font-mono font-bold text-slate-700 dark:text-slate-200">
-                      {staff.totalWorkingDays} Days
-                    </td>
                     <td className="py-3 text-center">
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 font-bold">
                         {staff.presentDays}
@@ -228,6 +226,14 @@ export default function StaffWorkingDays() {
                     </td>
                     <td className="py-3 text-center font-bold text-purple-600 dark:text-purple-400">
                       {staff.halfDays > 0 ? staff.halfDays : '--'}
+                    </td>
+                    <td className="py-3 text-center">
+                      <span
+                        className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800 font-bold"
+                        title="Holidays & Weekends counted in Duty Days"
+                      >
+                        +{staff.paidHolidayDays ?? 0}
+                      </span>
                     </td>
                     <td className="py-3 text-center">
                       {staff.sandwichDays > 0 ? (
@@ -248,6 +254,11 @@ export default function StaffWorkingDays() {
                           : 'bg-slate-50 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'
                       }`}>
                         {staff.absentDays}
+                      </span>
+                    </td>
+                    <td className="py-3 text-center">
+                      <span className="inline-flex items-center px-3 py-1 rounded-xl bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 font-black">
+                        {staff.totalDutyDays ?? staff.presentDays} / {staff.totalElapsedDays ?? staff.totalWorkingDays} Days
                       </span>
                     </td>
                     <td className="py-3 text-center font-mono font-bold text-slate-800 dark:text-slate-200">
