@@ -608,3 +608,65 @@ export function exportMonthlyPdf(employee, month, summary, dailyRecords) {
 
   doc.save(pdfFilename);
 }
+
+/**
+ * All-Staff Monthly Working Days & Attendance Summary Excel Export
+ */
+export function exportAllStaffSummaryExcel(records = [], month = '') {
+  const wsData = [
+    ['ARSHI ENTERPRISES — ALL STAFF MONTHLY WORKING DAYS SUMMARY'],
+    [`Month: ${month}`, '', '', `Exported: ${getReportTimestamp()}`],
+    [],
+    [
+      'S.No',
+      'Employee ID',
+      'Staff Name',
+      'Department',
+      'Designation',
+      'Total Working Days',
+      'Present Days (P)',
+      'Half Days (HD)',
+      'Absent Days (A)',
+      'Total Duty Hours',
+      'Attendance %'
+    ]
+  ];
+
+  records.forEach((r, idx) => {
+    wsData.push([
+      idx + 1,
+      r.employeeId || '--',
+      r.fullName || '--',
+      r.department || '--',
+      r.designation || '--',
+      r.totalWorkingDays ?? 0,
+      r.presentDays ?? 0,
+      r.halfDays ?? 0,
+      r.absentDays ?? 0,
+      r.totalDutyHours || '0h 0m',
+      `${r.attendancePercentage ?? 0}%`
+    ]);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(wsData);
+  ws['!merges'] = [
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 10 } }
+  ];
+  ws['!cols'] = [
+    { wch: 6 },
+    { wch: 14 },
+    { wch: 26 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 16 },
+    { wch: 14 },
+    { wch: 16 },
+    { wch: 18 },
+    { wch: 14 }
+  ];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, `WorkingDays_${month}`);
+  XLSX.writeFile(wb, `Arshi_All_Staff_Working_Days_${month}.xlsx`);
+}

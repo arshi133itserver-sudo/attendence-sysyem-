@@ -2,8 +2,8 @@ const Attendance = require('../models/Attendance');
 const Employee = require('../models/Employee');
 const Setting = require('../models/Setting');
 const Holiday = require('../models/Holiday');
-const { formatMinutes } = require('../services/attendanceCalculator');
-const { formatTime } = require('../utils/dateUtils');
+const { formatMinutes, recalculateAttendance } = require('../services/attendanceCalculator');
+const { formatTime, getLocalDateString } = require('../utils/dateUtils');
 
 // Date-Wise Comprehensive Report
 exports.getDateWiseReport = async (req, res) => {
@@ -392,5 +392,145 @@ exports.getEmployeeMonthlyReport = async (req, res) => {
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: 'Failed to generate monthly report.', error: error.message });
+  }
+};
+
+// Read-Only: All Staff Monthly Working Days & Attendance Summary
+exports.getAllStaffMonthlySummary = async (req, res) => {
+  try {
+    const { month, department, search } = req.query; // YYYY-MM
+    if (!month || !month.match(/^\d{4}-\d{2}$/)) {
+      return res.status(400).json({ success: false, message: 'Valid month (YYYY-MM) is required.' });
+    }
+
+    let empQuery = { status: 'Active' };
+    if (req.user && req.user.role === 'staff') {
+      const staffEmpId = req.user.employee?._id || req.user.employee;
+      empQuery._id = staffEmpId;
+    } else {
+      if (department && department !== 'All') {
+        empQuery.department = department;
+      }
+      if (search && search.trim()) {
+        const regex = new RegExp(search.trim(), 'i');
+        empQuery.$or = [{ fullName: regex }, { employeeId: regex }, { department: regex }];
+      }
+    }
+
+    const employees = await Employee.find(empQuery)
+      .sort({ employeeId: 1 })
+      .select('employeeId fullName department designation gender customWorkingHours')
+      .lean();
+    const empIds = employees.map(e => e._id);
+
+    const [settingDoc, holidays, attendances] = await Promise.all([
+      Setting.findOne().lean(),
+      Holiday.find({ date: { $regex: `^${month}` } }).lean(),
+      Attendance.find({
+        employee: { $in: empIds },
+        date: { $regex: `^${month}` }
+      }).lean()
+    ]);
+
+    const setting = settingDoc || { weeklyHolidays: [0], expectedWorkingHours: 8 };
+    const holidayDates = new Set(holidays.map(h => h.date));
+    const weeklyHolidays = setting.weeklyHolidays || [0];
+
+    const [year, monthNum] = month.split('-').map(Number);
+    const daysInMonth = new Date(year, monthNum, 0).getDate();
+    const todayStr = getLocalDateString();
+
+    // Map employee ObjectId string -> Map(dateStr -> att)
+    const empMap = new Map();
+    employees.forEach(emp => empMap.set(emp._id.toString(), emp));
+
+    for (const att of attendances) {
+      if (att.sessions && att.sessions.length > 0 && att.sessions[0].outTime && (!att.totalWorkingMinutes || att.totalWorkingMinutes === 0)) {
+        const empObj = empMap.get((att.employee?._id || att.employee)?.toString());
+        recalculateAttendance(att, setting, empObj || null);
+      }
+    }
+
+    const empAttMap = new Map();
+    attendances.forEach(att => {
+      const eIdStr = (att.employee?._id || att.employee)?.toString();
+      if (!eIdStr) return;
+      if (!empAttMap.has(eIdStr)) empAttMap.set(eIdStr, new Map());
+      empAttMap.get(eIdStr).set(att.date, att);
+    });
+
+    const staffSummaryList = employees.map(emp => {
+      const attDatesMap = empAttMap.get(emp._id.toString()) || new Map();
+
+      let totalWorkingDays = 0;
+      let presentDays = 0;
+      let absentDays = 0;
+      let halfDays = 0;
+      let lateDays = 0;
+      let totalMinutes = 0;
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = `${year}-${String(monthNum).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const dayDate = new Date(year, monthNum - 1, day);
+        const dayOfWeek = dayDate.getDay();
+        const isWeeklyOff = weeklyHolidays.includes(dayOfWeek);
+        const isPublicHoliday = holidayDates.has(dateStr);
+        const isFuture = dateStr > todayStr;
+
+        const att = attDatesMap.get(dateStr);
+        const hasWorked = att && att.sessions && att.sessions.length > 0;
+
+        if (!isFuture) {
+          if (!isWeeklyOff && !isPublicHoliday) {
+            totalWorkingDays++;
+          } else if (hasWorked) {
+            totalWorkingDays++;
+          }
+        }
+
+        if (hasWorked) {
+          totalMinutes += (att.totalWorkingMinutes || 0);
+          if (att.isLate) lateDays++;
+          if (att.status === 'Half-Day') {
+            halfDays++;
+          } else {
+            presentDays++;
+          }
+        } else if (att && att.status === 'Absent') {
+          absentDays++;
+        } else if (!isFuture && !isWeeklyOff && !isPublicHoliday && att?.status !== 'Holiday' && att?.status !== 'Weekend') {
+          absentDays++;
+        }
+      }
+
+      const attendancePercentage = totalWorkingDays > 0
+        ? Math.min(100, Math.round(((presentDays + halfDays * 0.5) / totalWorkingDays) * 100))
+        : 0;
+
+      return {
+        employeeDbId: emp._id,
+        employeeId: emp.employeeId,
+        fullName: emp.fullName,
+        department: emp.department || 'General',
+        designation: emp.designation || 'Staff',
+        totalWorkingDays,
+        presentDays,
+        halfDays,
+        absentDays,
+        lateDays,
+        totalDutyMinutes: totalMinutes,
+        totalDutyHours: formatMinutes(totalMinutes),
+        attendancePercentage
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      month,
+      count: staffSummaryList.length,
+      data: staffSummaryList
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Failed to fetch summary.', error: error.message });
   }
 };
