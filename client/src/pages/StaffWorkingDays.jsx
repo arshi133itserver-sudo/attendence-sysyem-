@@ -17,6 +17,7 @@ export default function StaffWorkingDays() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   });
   const [staffSummary, setStaffSummary] = useState([]);
+  const [loadedMonth, setLoadedMonth] = useState('');
   const [loading, setLoading] = useState(false);
   const [searchFilter, setSearchFilter] = useState('');
   const cacheRef = useRef(new Map());
@@ -26,7 +27,9 @@ export default function StaffWorkingDays() {
     const cacheKey = `summary_${selectedMonth}`;
 
     if (!forceRefresh && cacheRef.current.has(cacheKey)) {
-      setStaffSummary(cacheRef.current.get(cacheKey));
+      const cached = cacheRef.current.get(cacheKey);
+      setStaffSummary(cached.data);
+      setLoadedMonth(cached.month);
       return;
     }
 
@@ -34,8 +37,10 @@ export default function StaffWorkingDays() {
     try {
       const res = await reportApi.getAllMonthlySummary(selectedMonth);
       if (res.success && res.data) {
-        cacheRef.current.set(cacheKey, res.data);
-        setStaffSummary(res.data);
+        const entry = { month: res.month || selectedMonth, data: res.data };
+        cacheRef.current.set(cacheKey, entry);
+        setStaffSummary(entry.data);
+        setLoadedMonth(entry.month);
       }
     } catch (err) {
       console.error('Failed to fetch staff working days summary:', err);
@@ -62,7 +67,7 @@ export default function StaffWorkingDays() {
 
   const handleExportExcel = () => {
     if (!staffSummary || staffSummary.length === 0) return;
-    exportAllStaffSummaryExcel(staffSummary, selectedMonth);
+    exportAllStaffSummaryExcel(filteredStaff, loadedMonth || selectedMonth);
   };
 
   const filteredStaff = staffSummary.filter((s) => {
@@ -101,11 +106,11 @@ export default function StaffWorkingDays() {
           </button>
           <button
             onClick={handleExportExcel}
-            disabled={!staffSummary.length}
+            disabled={loading || !staffSummary.length || loadedMonth !== selectedMonth}
             className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition-all shadow-sm disabled:opacity-50"
           >
             <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-            <span>Export Excel</span>
+            <span>Export Month Excel</span>
           </button>
         </div>
       </div>

@@ -589,13 +589,24 @@ exports.getAllStaffMonthlySummary = async (req, res) => {
         lateDays: metrics.lateArrivals,
         totalDutyMinutes: metrics.totalWorkingMinutes,
         totalDutyHours: formatMinutes(metrics.totalWorkingMinutes),
-        attendancePercentage: metrics.attendancePercentage
+        attendancePercentage: metrics.attendancePercentage,
+        dailyRecords: metrics.dailyRecords.map(d => ({
+          date: d.date,
+          day: d.day,
+          status: d.status,
+          isSandwich: d.isSandwich,
+          isPaidHoliday: d.isPaidHoliday,
+          inTime: d.inTime,
+          outTime: d.outTime,
+          workingHours: d.workingHours
+        }))
       };
     });
 
     return res.status(200).json({
       success: true,
       month,
+      daysInMonth,
       count: staffSummaryList.length,
       data: staffSummaryList
     });

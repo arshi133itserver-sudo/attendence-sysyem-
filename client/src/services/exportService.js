@@ -338,7 +338,7 @@ export function exportMonthlyExcel(employee, month, summary = {}, dailyRecords =
       r.lateExitBy || (r.isLateExit ? 'YES' : '--'),
       r.earlyExitBy || r.earlyExit || '--',
       r.overtime || '--',
-      r.isManual ? 'Manual Admin Adjustment' : 'RFID Terminal Scan'
+      (r.isManual === 'Yes' || r.isManual === true) ? 'Manual Admin Adjustment' : 'RFID / Selfie Scan'
     ]);
   });
 
@@ -610,12 +610,46 @@ export function exportMonthlyPdf(employee, month, summary, dailyRecords) {
 }
 
 /**
- * All-Staff Monthly Working Days & Attendance Summary Excel Export
+ * Helper to save/share Excel workbook reliably across Desktop & Android WebView
+ */
+function saveWorkbookFile(wb, filename, shareTitle, shareText) {
+  try {
+    const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const file = new File([blob], filename, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({
+        files: [file],
+        title: shareTitle,
+        text: shareText
+      }).catch((err) => {
+        if (err.name !== 'AbortError') {
+          XLSX.writeFile(wb, filename);
+        }
+      });
+      return;
+    }
+  } catch (e) {
+    console.warn('Web share Excel fallback to writeFile:', e);
+  }
+
+  XLSX.writeFile(wb, filename);
+}
+
+/**
+ * All-Staff Monthly Working Days & Complete Month Attendance Excel Export
+ * Sheet 1: Monthly Summary Totals
+ * Sheet 2: Full Month Daily Attendance Register (Date 1..30/31 Muster Roll)
+ * Sheet 3: Full Month Detailed IN/OUT Timings for All Staff
  */
 export function exportAllStaffSummaryExcel(records = [], month = '') {
-  const wsData = [
-    ['ARSHI ENTERPRISES — ALL STAFF MONTHLY WORKING DAYS SUMMARY'],
-    [`Month: ${month}`, '', '', `Exported: ${getReportTimestamp()}`],
+  const timestamp = getReportTimestamp();
+
+  // ---------------- Sheet 1: Monthly Summary ----------------
+  const wsSummaryData = [
+    ['ARSHI ENTERPRISES — ALL STAFF MONTHLY WORKING DAYS & ATTENDANCE REPORT'],
+    [`Month: ${month}`, '', '', `Total Staff: ${records.length}`, '', '', `Exported: ${timestamp}`],
     [],
     [
       'S.No',
@@ -636,7 +670,7 @@ export function exportAllStaffSummaryExcel(records = [], month = '') {
   ];
 
   records.forEach((r, idx) => {
-    wsData.push([
+    wsSummaryData.push([
       idx + 1,
       r.employeeId || '--',
       r.fullName || '--',
@@ -654,11 +688,11 @@ export function exportAllStaffSummaryExcel(records = [], month = '') {
     ]);
   });
 
-  const ws = XLSX.utils.aoa_to_sheet(wsData);
-  ws['!merges'] = [
+  const wsSummary = XLSX.utils.aoa_to_sheet(wsSummaryData);
+  wsSummary['!merges'] = [
     { s: { r: 0, c: 0 }, e: { r: 0, c: 13 } }
   ];
-  ws['!cols'] = [
+  wsSummary['!cols'] = [
     { wch: 6 },
     { wch: 14 },
     { wch: 26 },
@@ -676,6 +710,136 @@ export function exportAllStaffSummaryExcel(records = [], month = '') {
   ];
 
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, `WorkingDays_${month}`);
-  XLSX.writeFile(wb, `Arshi_All_Staff_Working_Days_${month}.xlsx`);
+  XLSX.utils.book_append_sheet(wb, wsSummary, `Summary_${month}`);
+
+  // ---------------- Sheet 2: Full Month Muster Roll (Day 1..30/31 Grid) ----------------
+  const sampleDaily = (records.find(r => Array.isArray(r.dailyRecords) && r.dailyRecords.length > 0)?.dailyRecords) || [];
+  if (sampleDaily.length > 0) {
+    const dateHeaders = sampleDaily.map(d => `${d.date.slice(8)} (${d.day})`);
+    const musterRows = [
+      [`ARSHI ENTERPRISES — DAILY ATTENDANCE REGISTER (${month})`],
+      ['Legend: P = Present | L = Late | HD = Half-Day | WO = Paid Weekend | H = Paid Holiday | S = Sandwich Cut (Absent) | A = Absent'],
+      [],
+      [
+        'S.No',
+        'Employee ID',
+        'Staff Name',
+        'Department',
+        ...dateHeaders,
+        'Present (P)',
+        'Half (HD)',
+        'Paid Hol',
+        'Sandwich',
+        'Absent (A)',
+        'Total Duty Days',
+        'Duty Hours'
+      ]
+    ];
+
+    records.forEach((r, idx) => {
+      const dayCodes = sampleDaily.map((_, dayIdx) => {
+        const rec = r.dailyRecords?.[dayIdx];
+        if (!rec) return '--';
+        if (rec.isSandwich) return 'S';
+        switch (rec.status) {
+          case 'Present': return 'P';
+          case 'Late': return 'L';
+          case 'Half-Day': return 'HD';
+          case 'Weekend': return 'WO';
+          case 'Holiday': return 'H';
+          case 'Absent': return 'A';
+          default: return '--';
+        }
+      });
+
+      musterRows.push([
+        idx + 1,
+        r.employeeId || '--',
+        r.fullName || '--',
+        r.department || '--',
+        ...dayCodes,
+        r.presentDays ?? 0,
+        r.halfDays ?? 0,
+        r.paidHolidayDays ?? 0,
+        r.sandwichDays ?? 0,
+        r.absentDays ?? 0,
+        r.totalDutyDays ?? 0,
+        r.totalDutyHours || '0h 0m'
+      ]);
+    });
+
+    const totalCols = 4 + dateHeaders.length + 7;
+    const wsMuster = XLSX.utils.aoa_to_sheet(musterRows);
+    wsMuster['!merges'] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: totalCols - 1 } }
+    ];
+    wsMuster['!cols'] = [
+      { wch: 6 },
+      { wch: 12 },
+      { wch: 24 },
+      { wch: 16 },
+      ...dateHeaders.map(() => ({ wch: 9 })),
+      { wch: 11 },
+      { wch: 10 },
+      { wch: 10 },
+      { wch: 10 },
+      { wch: 11 },
+      { wch: 15 },
+      { wch: 14 }
+    ];
+    XLSX.utils.book_append_sheet(wb, wsMuster, `Attendance_${month}`);
+
+    // ---------------- Sheet 3: Full Month Detailed IN/OUT Logs ----------------
+    const detailRows = [
+      [`ARSHI ENTERPRISES — DETAILED DAILY ATTENDANCE LOG (${month})`],
+      [`Month: ${month}`, '', '', `Exported: ${timestamp}`],
+      [],
+      ['Employee ID', 'Staff Name', 'Department', 'Date', 'Day', 'Status', 'Remarks', 'IN Time', 'OUT Time', 'Working Hours']
+    ];
+
+    records.forEach((r) => {
+      (r.dailyRecords || []).forEach((d) => {
+        if (d.status === '--') return; // skip future dates
+        const remark = d.isSandwich
+          ? 'Sandwich Holiday Cut (Absent Before & After)'
+          : d.isPaidHoliday
+          ? 'Paid Holiday / Weekend (Counted in Duty Days)'
+          : '--';
+        detailRows.push([
+          r.employeeId || '--',
+          r.fullName || '--',
+          r.department || '--',
+          d.date,
+          d.day,
+          d.status,
+          remark,
+          d.inTime || '--:--',
+          d.outTime || '--:--',
+          d.workingHours || '0h 0m'
+        ]);
+      });
+    });
+
+    const wsDetails = XLSX.utils.aoa_to_sheet(detailRows);
+    wsDetails['!merges'] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 9 } }
+    ];
+    wsDetails['!cols'] = [
+      { wch: 14 },
+      { wch: 24 },
+      { wch: 18 },
+      { wch: 13 },
+      { wch: 8 },
+      { wch: 12 },
+      { wch: 38 },
+      { wch: 12 },
+      { wch: 12 },
+      { wch: 15 }
+    ];
+    XLSX.utils.book_append_sheet(wb, wsDetails, `Daily_Logs_${month}`);
+  }
+
+  const filename = `Arshi_Monthly_Attendance_${month}.xlsx`;
+  saveWorkbookFile(wb, filename, `Monthly Attendance - ${month}`, `Arshi Enterprises All Staff Attendance (${month})`);
 }
