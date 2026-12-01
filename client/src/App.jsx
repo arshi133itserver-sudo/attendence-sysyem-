@@ -12,6 +12,7 @@ import Dashboard from './pages/Dashboard';
 import Employees from './pages/Employees';
 import DateWiseAttendance from './pages/DateWiseAttendance';
 import MonthlyReport from './pages/MonthlyReport';
+import StaffWorkingDays from './pages/StaffWorkingDays';
 import RawScans from './pages/RawScans';
 import Settings from './pages/Settings';
 import StaffPortal from './pages/StaffPortal';
@@ -87,6 +88,10 @@ function ProtectedLayout() {
             <Route
               path="/monthly"
               element={isAdmin ? <MonthlyReport /> : <Navigate to="/my-attendance" replace />}
+            />
+            <Route
+              path="/staff-working-days"
+              element={isAdmin ? <StaffWorkingDays /> : <Navigate to="/my-attendance" replace />}
             />
             <Route
               path="/raw-scans"

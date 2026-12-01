@@ -22,6 +22,7 @@ if (fs.existsSync(indexHtml)) {
     'my-attendance',
     'date-wise',
     'monthly',
+    'staff-working-days',
     'raw-scans'
   ];
   for (const r of routes) {

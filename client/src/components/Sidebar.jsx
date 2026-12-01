@@ -13,7 +13,8 @@ import {
   Tablet,
   X,
   CreditCard,
-  User
+  User,
+  ClipboardList
 } from 'lucide-react';
 
 export default function Sidebar({ isOpen, onClose }) {
@@ -25,6 +26,7 @@ export default function Sidebar({ isOpen, onClose }) {
         { name: 'Employees', path: '/employees', icon: Users },
         { name: 'Date Attendance', path: '/date-wise', icon: CalendarCheck },
         { name: 'Monthly Reports', path: '/monthly', icon: FileSpreadsheet },
+        { name: 'Staff Working Days', path: '/staff-working-days', icon: ClipboardList },
         { name: 'Raw RFID Scans', path: '/raw-scans', icon: Cpu },
         { name: 'Tablet Gate Kiosk', path: '/kiosk', icon: Tablet },
         { name: 'Settings', path: '/settings', icon: Settings }
