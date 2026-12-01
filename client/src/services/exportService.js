@@ -584,8 +584,18 @@ export function exportMonthlyPdf(employee, month, summary, dailyRecords) {
   });
 
   const pdfFilename = `Monthly_Report_${employee.employeeId}_${month}.pdf`;
+  savePdfFile(
+    doc,
+    pdfFilename,
+    `Attendance PDF - ${employee.fullName || employee.employeeId}`,
+    `Arshi Enterprises Monthly Timesheet PDF (${month})`
+  );
+}
 
-  // On Mobile / Android WebView, use Web Share API to directly save/share PDF file
+/**
+ * Helper to save/share PDF reliably across Desktop & Android WebView
+ */
+function savePdfFile(doc, pdfFilename, shareTitle, shareText) {
   try {
     const pdfBlob = doc.output('blob');
     const file = new File([pdfBlob], pdfFilename, { type: 'application/pdf' });
@@ -593,8 +603,8 @@ export function exportMonthlyPdf(employee, month, summary, dailyRecords) {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       navigator.share({
         files: [file],
-        title: `Attendance PDF - ${employee.fullName || employee.employeeId}`,
-        text: `Arshi Enterprises Monthly Timesheet PDF (${month})`
+        title: shareTitle,
+        text: shareText
       }).catch((err) => {
         if (err.name !== 'AbortError') {
           doc.save(pdfFilename);
@@ -607,6 +617,154 @@ export function exportMonthlyPdf(employee, month, summary, dailyRecords) {
   }
 
   doc.save(pdfFilename);
+}
+
+/**
+ * Helper to get 1-2 char attendance code from daily record
+ */
+function getDailyCode(rec) {
+  if (!rec) return '--';
+  if (rec.isSandwich) return 'S';
+  switch (rec.status) {
+    case 'Present': return 'P';
+    case 'Late': return 'L';
+    case 'Half-Day': return 'HD';
+    case 'Weekend': return 'WO';
+    case 'Holiday': return 'H';
+    case 'Absent': return 'A';
+    default: return '--';
+  }
+}
+
+/**
+ * All-Staff Monthly Working Days & Complete Month Attendance PDF Export
+ * Page 1: Executive Summary Table
+ * Page 2: Complete Month Muster Roll (1..30/31 Day Grid)
+ */
+export function exportAllStaffSummaryPdf(records = [], month = '') {
+  const doc = new jsPDF('landscape');
+  const timestamp = getReportTimestamp();
+
+  // Header Branding
+  doc.setFontSize(17);
+  doc.setTextColor(21, 128, 61);
+  doc.text('ARSHI ENTERPRISES', 14, 16);
+
+  doc.setFontSize(11);
+  doc.setTextColor(51, 65, 85);
+  doc.text(`All Staff Monthly Working Days & Attendance Report — Month: ${month}`, 14, 23);
+
+  doc.setFontSize(9);
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Total Staff: ${records.length} | Generated: ${timestamp}`, 14, 29);
+
+  const summaryCols = [
+    'S.No',
+    'Emp ID',
+    'Staff Name',
+    'Department',
+    'Present (P)',
+    'Half-Day',
+    'Paid Hol',
+    'Sandwich',
+    'Absent (A)',
+    'Total Duty Days',
+    'Duty Hours',
+    'Attendance %'
+  ];
+
+  const summaryRows = records.map((r, idx) => [
+    idx + 1,
+    r.employeeId || '--',
+    r.fullName || '--',
+    r.department || '--',
+    r.presentDays ?? 0,
+    r.halfDays > 0 ? r.halfDays : '--',
+    `+${r.paidHolidayDays ?? 0}`,
+    r.sandwichDays > 0 ? `-${r.sandwichDays}` : '--',
+    r.absentDays ?? 0,
+    `${r.totalDutyDays ?? r.presentDays ?? 0} / ${r.totalElapsedDays ?? r.totalWorkingDays ?? 0}`,
+    r.totalDutyHours || '0h 0m',
+    `${r.attendancePercentage ?? 0}%`
+  ]);
+
+  doc.autoTable({
+    startY: 34,
+    head: [summaryCols],
+    body: summaryRows,
+    theme: 'grid',
+    styles: {
+      fontSize: 8,
+      cellPadding: 2.5,
+      halign: 'center'
+    },
+    columnStyles: {
+      1: { halign: 'left', fontStyle: 'bold' },
+      2: { halign: 'left', fontStyle: 'bold' },
+      3: { halign: 'left' }
+    },
+    headStyles: {
+      fillColor: [22, 163, 74],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold'
+    },
+    alternateRowStyles: {
+      fillColor: [248, 250, 252]
+    }
+  });
+
+  // Page 2: Daily Attendance Register Grid (1..30/31) if dailyRecords available
+  const sampleDaily = (records.find(r => Array.isArray(r.dailyRecords) && r.dailyRecords.length > 0)?.dailyRecords) || [];
+  if (sampleDaily.length > 0) {
+    doc.addPage('a4', 'landscape');
+    doc.setFontSize(14);
+    doc.setTextColor(21, 128, 61);
+    doc.text(`ARSHI ENTERPRISES — DAILY ATTENDANCE REGISTER (${month})`, 10, 14);
+    doc.setFontSize(8);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Legend: P=Present | L=Late | HD=Half-Day | WO=Paid Weekend | H=Paid Holiday | S=Sandwich Cut (Absent) | A=Absent', 10, 20);
+
+    const dayHeaders = sampleDaily.map(d => d.date.slice(8));
+    const gridHead = ['ID', 'Staff Name', ...dayHeaders, 'Duty', 'Abs'];
+    const gridRows = records.map((r) => [
+      r.employeeId || '--',
+      (r.fullName || '--').slice(0, 18),
+      ...sampleDaily.map((_, dayIdx) => getDailyCode(r.dailyRecords?.[dayIdx])),
+      r.totalDutyDays ?? 0,
+      r.absentDays ?? 0
+    ]);
+
+    doc.autoTable({
+      startY: 24,
+      margin: { left: 8, right: 8 },
+      head: [gridHead],
+      body: gridRows,
+      theme: 'grid',
+      styles: {
+        fontSize: 6.5,
+        cellPadding: 1.2,
+        halign: 'center'
+      },
+      columnStyles: {
+        0: { halign: 'left', cellWidth: 13, fontStyle: 'bold' },
+        1: { halign: 'left', cellWidth: 28, fontStyle: 'bold' }
+      },
+      headStyles: {
+        fillColor: [15, 23, 42],
+        textColor: [255, 255, 255],
+        fontSize: 6.5,
+        fontStyle: 'bold'
+      }
+    });
+  }
+
+  const pdfFilename = `Arshi_Monthly_Attendance_${month}.pdf`;
+  savePdfFile(
+    doc,
+    pdfFilename,
+    `All Staff Attendance PDF - ${month}`,
+    `Arshi Enterprises All Staff Working Days Report (${month})`
+  );
 }
 
 /**
@@ -737,20 +895,7 @@ export function exportAllStaffSummaryExcel(records = [], month = '') {
     ];
 
     records.forEach((r, idx) => {
-      const dayCodes = sampleDaily.map((_, dayIdx) => {
-        const rec = r.dailyRecords?.[dayIdx];
-        if (!rec) return '--';
-        if (rec.isSandwich) return 'S';
-        switch (rec.status) {
-          case 'Present': return 'P';
-          case 'Late': return 'L';
-          case 'Half-Day': return 'HD';
-          case 'Weekend': return 'WO';
-          case 'Holiday': return 'H';
-          case 'Absent': return 'A';
-          default: return '--';
-        }
-      });
+      const dayCodes = sampleDaily.map((_, dayIdx) => getDailyCode(r.dailyRecords?.[dayIdx]));
 
       musterRows.push([
         idx + 1,

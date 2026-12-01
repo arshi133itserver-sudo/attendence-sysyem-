@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { reportApi } from '../services/api';
-import { exportAllStaffSummaryExcel } from '../services/exportService';
+import { exportAllStaffSummaryExcel, exportAllStaffSummaryPdf } from '../services/exportService';
 import {
   FileSpreadsheet,
+  FileText,
   Users,
   AlertTriangle,
   ChevronLeft,
@@ -70,6 +71,11 @@ export default function StaffWorkingDays() {
     exportAllStaffSummaryExcel(filteredStaff, loadedMonth || selectedMonth);
   };
 
+  const handleExportPdf = () => {
+    if (!staffSummary || staffSummary.length === 0) return;
+    exportAllStaffSummaryPdf(filteredStaff, loadedMonth || selectedMonth);
+  };
+
   const filteredStaff = staffSummary.filter((s) => {
     if (!searchFilter.trim()) return true;
     const q = searchFilter.toLowerCase();
@@ -94,7 +100,7 @@ export default function StaffWorkingDays() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           <button
             onClick={() => fetchSummary(true)}
             disabled={loading}
@@ -111,6 +117,14 @@ export default function StaffWorkingDays() {
           >
             <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
             <span>Export Month Excel</span>
+          </button>
+          <button
+            onClick={handleExportPdf}
+            disabled={loading || !staffSummary.length || loadedMonth !== selectedMonth}
+            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-bold transition-all shadow-sm disabled:opacity-50"
+          >
+            <FileText className="w-4 h-4 text-rose-600" />
+            <span>Export Month PDF</span>
           </button>
         </div>
       </div>
