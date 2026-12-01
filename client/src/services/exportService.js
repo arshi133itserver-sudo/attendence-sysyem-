@@ -626,6 +626,7 @@ export function exportAllStaffSummaryExcel(records = [], month = '') {
       'Total Working Days',
       'Present Days (P)',
       'Half Days (HD)',
+      'Sandwich Holiday Cut',
       'Absent Days (A)',
       'Total Duty Hours',
       'Attendance %'
@@ -642,6 +643,7 @@ export function exportAllStaffSummaryExcel(records = [], month = '') {
       r.totalWorkingDays ?? 0,
       r.presentDays ?? 0,
       r.halfDays ?? 0,
+      r.sandwichDays ?? 0,
       r.absentDays ?? 0,
       r.totalDutyHours || '0h 0m',
       `${r.attendancePercentage ?? 0}%`
@@ -650,7 +652,7 @@ export function exportAllStaffSummaryExcel(records = [], month = '') {
 
   const ws = XLSX.utils.aoa_to_sheet(wsData);
   ws['!merges'] = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 10 } }
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 11 } }
   ];
   ws['!cols'] = [
     { wch: 6 },
@@ -661,6 +663,7 @@ export function exportAllStaffSummaryExcel(records = [], month = '') {
     { wch: 18 },
     { wch: 16 },
     { wch: 14 },
+    { wch: 20 },
     { wch: 16 },
     { wch: 18 },
     { wch: 14 }

@@ -166,6 +166,194 @@ exports.getDateWiseReport = async (req, res) => {
   }
 };
 
+// Shared Read-Only Helper: Computes monthly metrics & daily records with Sandwich Leave Rule
+function computeEmployeeMonthMetrics({ year, monthNum, daysInMonth, todayStr, weeklyHolidays, holidayDates, attMap }) {
+  const daySlots = [];
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dateStr = `${year}-${String(monthNum).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const dayDate = new Date(year, monthNum - 1, day);
+    const isWeeklyOff = weeklyHolidays.includes(dayDate.getDay());
+    const isPublicHoliday = holidayDates.has(dateStr);
+    const isFuture = dateStr > todayStr;
+
+    const att = attMap.get(dateStr);
+    const hasWorked = !!(att && att.sessions && att.sessions.length > 0);
+    const isMarkedOff = !hasWorked && (att?.status === 'Holiday' || att?.status === 'Weekend');
+    const isScheduledOff = isWeeklyOff || isPublicHoliday || isMarkedOff;
+
+    // Holiday / Weekend day where employee did not work and wasn't explicitly marked Absent
+    const isOffUnworked = !isFuture && !hasWorked && isScheduledOff && att?.status !== 'Absent';
+    // Regular non-future working day where employee did not work (Absent)
+    const isRegularAbsent =
+      !isFuture &&
+      !hasWorked &&
+      !isScheduledOff &&
+      att?.status !== 'Present' &&
+      att?.status !== 'Late' &&
+      att?.status !== 'Half-Day';
+
+    daySlots.push({
+      day,
+      dateStr,
+      dayDate,
+      isWeeklyOff,
+      isPublicHoliday,
+      isFuture,
+      att,
+      hasWorked,
+      isScheduledOff,
+      isOffUnworked,
+      isRegularAbsent,
+      isSandwiched: false
+    });
+  }
+
+  // Sandwich Rule: If Absent on working day immediately BEFORE and AFTER a Holiday/Weekend block,
+  // the Holiday/Weekend working day(s) in between are also deducted as Absent.
+  let i = 0;
+  while (i < daySlots.length) {
+    if (daySlots[i].isOffUnworked) {
+      let j = i;
+      while (j + 1 < daySlots.length && daySlots[j + 1].isOffUnworked) {
+        j++;
+      }
+      const prevIdx = i - 1;
+      const nextIdx = j + 1;
+      if (
+        prevIdx >= 0 &&
+        nextIdx < daySlots.length &&
+        daySlots[prevIdx].isRegularAbsent &&
+        daySlots[nextIdx].isRegularAbsent
+      ) {
+        for (let k = i; k <= j; k++) {
+          daySlots[k].isSandwiched = true;
+        }
+      }
+      i = j + 1;
+    } else {
+      i++;
+    }
+  }
+
+  let totalWorkingDays = 0;
+  let presentDays = 0;
+  let absentDays = 0;
+  let sandwichDays = 0;
+  let halfDays = 0;
+  let lateArrivals = 0;
+  let earlyArrivals = 0;
+  let lateExits = 0;
+  let earlyExits = 0;
+  let totalWorkingMinutes = 0;
+  let totalOvertimeMinutes = 0;
+  const dailyRecords = [];
+
+  for (const slot of daySlots) {
+    const { dateStr, dayDate, isWeeklyOff, isPublicHoliday, isFuture, att, hasWorked, isScheduledOff, isSandwiched } = slot;
+
+    let dayStatus = 'Absent';
+    let inTime = '--:--';
+    let outTime = '--:--';
+    let minutesWorked = 0;
+    let lateBy = 0;
+    let overtime = 0;
+
+    if (!isFuture) {
+      if (!isScheduledOff || hasWorked || isSandwiched) {
+        totalWorkingDays++;
+      }
+    }
+
+    if (hasWorked) {
+      inTime = formatTime(att.firstInTime);
+      outTime = formatTime(att.lastOutTime);
+      minutesWorked = att.totalWorkingMinutes || 0;
+      totalWorkingMinutes += minutesWorked;
+
+      if (att.isEarlyIn) earlyArrivals++;
+      if (att.isLate) {
+        lateArrivals++;
+        lateBy = att.lateByMinutes;
+      }
+      if (att.isLateExit) lateExits++;
+      if (att.isEarlyExit) earlyExits++;
+      if (att.isOvertime) {
+        totalOvertimeMinutes += (att.overtimeMinutes || 0);
+        overtime = att.overtimeMinutes;
+      }
+
+      if (att.status === 'Half-Day') {
+        halfDays++;
+        dayStatus = 'Half-Day';
+      } else {
+        presentDays++;
+        dayStatus = att.isLate ? 'Late' : 'Present';
+      }
+    } else if (isSandwiched) {
+      absentDays++;
+      sandwichDays++;
+      dayStatus = 'Absent';
+    } else if (att && att.status === 'Absent') {
+      absentDays++;
+      dayStatus = 'Absent';
+    } else if (att && att.status === 'Holiday') {
+      dayStatus = 'Holiday';
+    } else if (att && att.status === 'Weekend') {
+      dayStatus = 'Weekend';
+    } else if (isPublicHoliday) {
+      dayStatus = 'Holiday';
+    } else if (isWeeklyOff) {
+      dayStatus = 'Weekend';
+    } else if (!isFuture) {
+      absentDays++;
+      dayStatus = 'Absent';
+    } else {
+      dayStatus = '--';
+    }
+
+    dailyRecords.push({
+      date: dateStr,
+      day: dayDate.toLocaleDateString('en-US', { weekday: 'short' }),
+      status: dayStatus,
+      isSandwich: isSandwiched,
+      inTime,
+      outTime,
+      workingMinutes: minutesWorked,
+      workingHours: formatMinutes(minutesWorked),
+      isEarlyIn: !!(att && att.isEarlyIn),
+      earlyBy: att && att.isEarlyIn && att.earlyByMinutes ? `${att.earlyByMinutes}m` : '--',
+      lateBy: lateBy > 0 ? `${lateBy}m` : '--',
+      isEarlyExit: !!(att && att.isEarlyExit),
+      earlyExitBy: att && att.isEarlyExit && att.earlyExitMinutes ? `${att.earlyExitMinutes}m` : '--',
+      isLateExit: !!(att && att.isLateExit),
+      lateExitBy: att && att.isLateExit && att.lateExitMinutes ? `${att.lateExitMinutes}m` : '--',
+      overtime: overtime > 0 ? `${overtime}m` : '--',
+      isManual: att ? (att.isManualCorrection ? 'Yes' : 'No') : 'No'
+    });
+  }
+
+  const attendancePercentage = totalWorkingDays > 0
+    ? Math.min(100, Math.round(((presentDays + halfDays * 0.5) / totalWorkingDays) * 100))
+    : 0;
+
+  return {
+    totalWorkingDays,
+    presentDays,
+    absentDays,
+    sandwichDays,
+    halfDays,
+    lateArrivals,
+    earlyArrivals,
+    lateExits,
+    earlyExits,
+    totalWorkingMinutes,
+    totalOvertimeMinutes,
+    attendancePercentage,
+    dailyRecords
+  };
+}
+
 // Employee Monthly Report
 exports.getEmployeeMonthlyReport = async (req, res) => {
   try {
@@ -207,15 +395,13 @@ exports.getEmployeeMonthlyReport = async (req, res) => {
 
     const setting = settingDoc || { weeklyHolidays: [0], expectedWorkingHours: 8 };
     const holidayDates = new Set(holidays.map(h => h.date));
+    const weeklyHolidays = setting.weeklyHolidays || [0];
 
-    // Get all days of the month
     const [year, monthNum] = month.split('-').map(Number);
     const daysInMonth = new Date(year, monthNum, 0).getDate();
 
-    // In-memory calculation for any 0-hour closed records
     for (const att of attendances) {
       if (att.sessions && att.sessions.length > 0 && att.sessions[0].outTime && (!att.totalWorkingMinutes || att.totalWorkingMinutes === 0)) {
-        const { recalculateAttendance } = require('../services/attendanceCalculator');
         recalculateAttendance(att, setting, employee);
       }
     }
@@ -225,128 +411,19 @@ exports.getEmployeeMonthlyReport = async (req, res) => {
       attMap.set(att.date, att);
     });
 
-    let totalWorkingDays = 0;
-    let presentDays = 0;
-    let absentDays = 0;
-    let halfDays = 0;
-    let lateArrivals = 0;
-    let earlyArrivals = 0;
-    let lateExits = 0;
-    let earlyExits = 0;
-    let totalWorkingMinutes = 0;
-    let totalOvertimeMinutes = 0;
-    const dailyRecords = [];
+    const todayStr = getLocalDateString();
+    const metrics = computeEmployeeMonthMetrics({
+      year,
+      monthNum,
+      daysInMonth,
+      todayStr,
+      weeklyHolidays,
+      holidayDates,
+      attMap
+    });
 
-    // Today's date to avoid marking future days as absent
-    const today = new Date();
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-
-    for (let day = 1; day <= daysInMonth; day++) {
-      const dateStr = `${year}-${String(monthNum).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      const dayDate = new Date(year, monthNum - 1, day);
-      const dayOfWeek = dayDate.getDay();
-      const isWeeklyOff = (setting.weeklyHolidays || [0]).includes(dayOfWeek);
-      const isPublicHoliday = holidayDates.has(dateStr);
-      const isFuture = dateStr > todayStr;
-
-      const att = attMap.get(dateStr);
-      const hasWorked = att && att.sessions && att.sessions.length > 0;
-
-      let dayStatus = 'Absent';
-      let inTime = '--:--';
-      let outTime = '--:--';
-      let minutesWorked = 0;
-      let lateBy = 0;
-      let overtime = 0;
-
-      if (!isFuture) {
-        if (!isWeeklyOff && !isPublicHoliday) {
-          totalWorkingDays++;
-        } else if (hasWorked) {
-          // Employee worked on a weekend / holiday
-          totalWorkingDays++;
-        }
-      }
-
-      if (hasWorked) {
-        inTime = formatTime(att.firstInTime);
-        outTime = formatTime(att.lastOutTime);
-        minutesWorked = att.totalWorkingMinutes || 0;
-        totalWorkingMinutes += minutesWorked;
-
-        if (att.isEarlyIn) {
-          earlyArrivals++;
-        }
-
-        if (att.isLate) {
-          lateArrivals++;
-          lateBy = att.lateByMinutes;
-        }
-
-        if (att.isLateExit) {
-          lateExits++;
-        }
-
-        if (att.isEarlyExit) {
-          earlyExits++;
-        }
-
-        if (att.isOvertime) {
-          totalOvertimeMinutes += (att.overtimeMinutes || 0);
-          overtime = att.overtimeMinutes;
-        }
-
-        if (att.status === 'Half-Day') {
-          halfDays++;
-          dayStatus = 'Half-Day';
-        } else {
-          presentDays++;
-          dayStatus = att.isLate ? 'Late' : 'Present';
-        }
-      } else if (att && att.status === 'Absent') {
-        absentDays++;
-        dayStatus = 'Absent';
-      } else if (att && att.status === 'Holiday') {
-        dayStatus = 'Holiday';
-      } else if (att && att.status === 'Weekend') {
-        dayStatus = 'Weekend';
-      } else if (isPublicHoliday) {
-        dayStatus = 'Holiday';
-      } else if (isWeeklyOff) {
-        dayStatus = 'Weekend';
-      } else if (!isFuture) {
-        absentDays++;
-        dayStatus = 'Absent';
-      } else if (isFuture) {
-        dayStatus = '--';
-      }
-
-      dailyRecords.push({
-        date: dateStr,
-        day: dayDate.toLocaleDateString('en-US', { weekday: 'short' }),
-        status: dayStatus,
-        inTime,
-        outTime,
-        workingMinutes: minutesWorked,
-        workingHours: formatMinutes(minutesWorked),
-        isEarlyIn: att && att.isEarlyIn ? true : false,
-        earlyBy: att && att.isEarlyIn && att.earlyByMinutes ? `${att.earlyByMinutes}m` : '--',
-        lateBy: lateBy > 0 ? `${lateBy}m` : '--',
-        isEarlyExit: att && att.isEarlyExit ? true : false,
-        earlyExitBy: att && att.isEarlyExit && att.earlyExitMinutes ? `${att.earlyExitMinutes}m` : '--',
-        isLateExit: att && att.isLateExit ? true : false,
-        lateExitBy: att && att.isLateExit && att.lateExitMinutes ? `${att.lateExitMinutes}m` : '--',
-        overtime: overtime > 0 ? `${overtime}m` : '--',
-        isManual: att ? (att.isManualCorrection ? 'Yes' : 'No') : 'No'
-      });
-    }
-
-    const averageWorkingMinutes = (presentDays + halfDays > 0)
-      ? Math.round(totalWorkingMinutes / (presentDays + halfDays))
-      : 0;
-
-    const monthlyPercentage = totalWorkingDays > 0
-      ? Math.min(100, Math.round(((presentDays + halfDays * 0.5) / totalWorkingDays) * 100))
+    const averageWorkingMinutes = (metrics.presentDays + metrics.halfDays > 0)
+      ? Math.round(metrics.totalWorkingMinutes / (metrics.presentDays + metrics.halfDays))
       : 0;
 
     return res.status(200).json({
@@ -372,30 +449,31 @@ exports.getEmployeeMonthlyReport = async (req, res) => {
       summary: {
         gender: employee.gender || 'Male',
         expectedWorkingHours: employee.customWorkingHours || (employee.gender === 'Female' ? (setting.femaleExpectedWorkingHours || 7) : (setting.maleExpectedWorkingHours || 8)),
-        totalWorkingDays,
-        presentDays,
-        absentDays,
-        halfDays,
-        lateArrivals,
-        earlyArrivals,
-        lateExits,
-        earlyExits,
-        totalWorkingMinutes,
-        totalWorkingHours: formatMinutes(totalWorkingMinutes),
+        totalWorkingDays: metrics.totalWorkingDays,
+        presentDays: metrics.presentDays,
+        absentDays: metrics.absentDays,
+        sandwichDays: metrics.sandwichDays,
+        halfDays: metrics.halfDays,
+        lateArrivals: metrics.lateArrivals,
+        earlyArrivals: metrics.earlyArrivals,
+        lateExits: metrics.lateExits,
+        earlyExits: metrics.earlyExits,
+        totalWorkingMinutes: metrics.totalWorkingMinutes,
+        totalWorkingHours: formatMinutes(metrics.totalWorkingMinutes),
         averageWorkingMinutes,
         averageWorkingHours: formatMinutes(averageWorkingMinutes),
-        overtimeMinutes: totalOvertimeMinutes,
-        overtimeHours: formatMinutes(totalOvertimeMinutes),
-        attendancePercentage: monthlyPercentage
+        overtimeMinutes: metrics.totalOvertimeMinutes,
+        overtimeHours: formatMinutes(metrics.totalOvertimeMinutes),
+        attendancePercentage: metrics.attendancePercentage
       },
-      dailyRecords
+      dailyRecords: metrics.dailyRecords
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: 'Failed to generate monthly report.', error: error.message });
   }
 };
 
-// Read-Only: All Staff Monthly Working Days & Attendance Summary
+// Read-Only: All Staff Monthly Working Days & Attendance Summary (with Sandwich Rule)
 exports.getAllStaffMonthlySummary = async (req, res) => {
   try {
     const { month, department, search } = req.query; // YYYY-MM
@@ -440,7 +518,6 @@ exports.getAllStaffMonthlySummary = async (req, res) => {
     const daysInMonth = new Date(year, monthNum, 0).getDate();
     const todayStr = getLocalDateString();
 
-    // Map employee ObjectId string -> Map(dateStr -> att)
     const empMap = new Map();
     employees.forEach(emp => empMap.set(emp._id.toString(), emp));
 
@@ -461,51 +538,15 @@ exports.getAllStaffMonthlySummary = async (req, res) => {
 
     const staffSummaryList = employees.map(emp => {
       const attDatesMap = empAttMap.get(emp._id.toString()) || new Map();
-
-      let totalWorkingDays = 0;
-      let presentDays = 0;
-      let absentDays = 0;
-      let halfDays = 0;
-      let lateDays = 0;
-      let totalMinutes = 0;
-
-      for (let day = 1; day <= daysInMonth; day++) {
-        const dateStr = `${year}-${String(monthNum).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        const dayDate = new Date(year, monthNum - 1, day);
-        const dayOfWeek = dayDate.getDay();
-        const isWeeklyOff = weeklyHolidays.includes(dayOfWeek);
-        const isPublicHoliday = holidayDates.has(dateStr);
-        const isFuture = dateStr > todayStr;
-
-        const att = attDatesMap.get(dateStr);
-        const hasWorked = att && att.sessions && att.sessions.length > 0;
-
-        if (!isFuture) {
-          if (!isWeeklyOff && !isPublicHoliday) {
-            totalWorkingDays++;
-          } else if (hasWorked) {
-            totalWorkingDays++;
-          }
-        }
-
-        if (hasWorked) {
-          totalMinutes += (att.totalWorkingMinutes || 0);
-          if (att.isLate) lateDays++;
-          if (att.status === 'Half-Day') {
-            halfDays++;
-          } else {
-            presentDays++;
-          }
-        } else if (att && att.status === 'Absent') {
-          absentDays++;
-        } else if (!isFuture && !isWeeklyOff && !isPublicHoliday && att?.status !== 'Holiday' && att?.status !== 'Weekend') {
-          absentDays++;
-        }
-      }
-
-      const attendancePercentage = totalWorkingDays > 0
-        ? Math.min(100, Math.round(((presentDays + halfDays * 0.5) / totalWorkingDays) * 100))
-        : 0;
+      const metrics = computeEmployeeMonthMetrics({
+        year,
+        monthNum,
+        daysInMonth,
+        todayStr,
+        weeklyHolidays,
+        holidayDates,
+        attMap: attDatesMap
+      });
 
       return {
         employeeDbId: emp._id,
@@ -513,14 +554,15 @@ exports.getAllStaffMonthlySummary = async (req, res) => {
         fullName: emp.fullName,
         department: emp.department || 'General',
         designation: emp.designation || 'Staff',
-        totalWorkingDays,
-        presentDays,
-        halfDays,
-        absentDays,
-        lateDays,
-        totalDutyMinutes: totalMinutes,
-        totalDutyHours: formatMinutes(totalMinutes),
-        attendancePercentage
+        totalWorkingDays: metrics.totalWorkingDays,
+        presentDays: metrics.presentDays,
+        halfDays: metrics.halfDays,
+        absentDays: metrics.absentDays,
+        sandwichDays: metrics.sandwichDays,
+        lateDays: metrics.lateArrivals,
+        totalDutyMinutes: metrics.totalWorkingMinutes,
+        totalDutyHours: formatMinutes(metrics.totalWorkingMinutes),
+        attendancePercentage: metrics.attendancePercentage
       };
     });
 

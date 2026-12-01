@@ -85,7 +85,7 @@ export default function StaffWorkingDays() {
             <span>Staff Working Days</span>
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Sabhi staff ke Working Days, Present, Half-Day, Absent aur Total Duty Hours ek jagah
+            Sabhi staff ke Working Days, Present, Half-Day, Sandwich Holiday Cut aur Absent ek jagah
           </p>
         </div>
 
@@ -189,6 +189,7 @@ export default function StaffWorkingDays() {
                   <th className="py-3 text-center">Working Days</th>
                   <th className="py-3 text-center">Present (P)</th>
                   <th className="py-3 text-center">Half-Day (HD)</th>
+                  <th className="py-3 text-center">Sandwich Cut</th>
                   <th className="py-3 text-center">Absent (A)</th>
                   <th className="py-3 text-center">Total Duty Hours</th>
                   <th className="py-3 pr-6 text-center">Attendance %</th>
@@ -227,6 +228,18 @@ export default function StaffWorkingDays() {
                     </td>
                     <td className="py-3 text-center font-bold text-purple-600 dark:text-purple-400">
                       {staff.halfDays > 0 ? staff.halfDays : '--'}
+                    </td>
+                    <td className="py-3 text-center">
+                      {staff.sandwichDays > 0 ? (
+                        <span
+                          className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800 font-bold"
+                          title="Holiday / Weekend deducted due to Absent before and after"
+                        >
+                          -{staff.sandwichDays} Holiday
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">--</span>
+                      )}
                     </td>
                     <td className="py-3 text-center">
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full font-bold border ${
