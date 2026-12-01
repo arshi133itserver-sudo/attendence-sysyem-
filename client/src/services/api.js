@@ -15,16 +15,52 @@ function getAuthHeader() {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+// Persistent in-memory GET cache across route navigation (cleared on mutations or manual refresh)
+const GET_CACHE = new Map();
+const DEFAULT_CACHE_TTL_MS = 2 * 60 * 1000;
+
+export function clearApiCache(prefix = '') {
+  if (!prefix) {
+    GET_CACHE.clear();
+    return;
+  }
+  for (const key of GET_CACHE.keys()) {
+    if (key.startsWith(prefix)) {
+      GET_CACHE.delete(key);
+    }
+  }
+}
+
+export function getCachedData(endpoint) {
+  const entry = GET_CACHE.get(endpoint);
+  if (!entry) return null;
+  if (Date.now() - entry.ts > DEFAULT_CACHE_TTL_MS) {
+    GET_CACHE.delete(endpoint);
+    return null;
+  }
+  return entry.data;
+}
+
 export async function apiRequest(endpoint, options = {}) {
+  const { forceRefresh = false, noCache = false, ...fetchOptions } = options;
+  const method = (fetchOptions.method || 'GET').toUpperCase();
+
+  if (method === 'GET' && !noCache && !forceRefresh) {
+    const cached = getCachedData(endpoint);
+    if (cached) {
+      return cached;
+    }
+  }
+
   const url = `${API_BASE}${endpoint}`;
   const headers = {
     'Content-Type': 'application/json',
     ...getAuthHeader(),
-    ...options.headers
+    ...fetchOptions.headers
   };
 
   const response = await fetch(url, {
-    ...options,
+    ...fetchOptions,
     headers
   });
 
@@ -32,11 +68,21 @@ export async function apiRequest(endpoint, options = {}) {
 
   if (!response.ok) {
     if (response.status === 401 && !endpoint.includes('/auth/login')) {
+      clearApiCache();
       localStorage.removeItem('arshi_token');
       localStorage.removeItem('arshi_user');
       window.location.href = '/login';
     }
     throw new Error(data.message || 'Request failed');
+  }
+
+  if (method === 'GET') {
+    if (!noCache) {
+      GET_CACHE.set(endpoint, { data, ts: Date.now() });
+    }
+  } else {
+    // Clear cached GET responses on any write mutation so subsequent views stay accurate
+    clearApiCache();
   }
 
   return data;
@@ -59,7 +105,7 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify(credentials)
     }),
-  getMe: () => apiRequest('/auth/me')
+  getMe: () => apiRequest('/auth/me', { noCache: true })
 };
 
 export const employeeApi = {
@@ -208,7 +254,7 @@ export const zktecoApi = {
 };
 
 export const whatsappApi = {
-  getStatus: () => apiRequest('/whatsapp/status'),
+  getStatus: () => apiRequest('/whatsapp/status', { noCache: true }),
   getGroups: () => apiRequest('/whatsapp/groups'),
   updateConfig: (data) =>
     apiRequest('/whatsapp/config', {

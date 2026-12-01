@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { rfidApi } from '../services/api';
+import { rfidApi, clearApiCache } from '../services/api';
 import {
   Cpu,
   Search,
@@ -18,7 +18,10 @@ export default function RawScans() {
   const [statusFilter, setStatusFilter] = useState('');
   const [cardUidSearch, setCardUidSearch] = useState('');
 
-  const fetchLogs = async () => {
+  const fetchLogs = async (forceRefresh = false) => {
+    if (forceRefresh) {
+      clearApiCache('/rfid/raw-logs');
+    }
     setLoading(true);
     try {
       const res = await rfidApi.getRawLogs({
@@ -54,7 +57,7 @@ export default function RawScans() {
         </div>
 
         <button
-          onClick={fetchLogs}
+          onClick={() => fetchLogs(true)}
           className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 text-xs font-bold shadow-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition-all self-start sm:self-auto"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />

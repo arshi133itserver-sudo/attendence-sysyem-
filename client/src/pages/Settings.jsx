@@ -248,11 +248,16 @@ export default function Settings() {
 
   useEffect(() => {
     loadWaStatus();
+  }, []);
+
+  // Poll WhatsApp status ONLY while scanning QR code (waiting for connection)
+  useEffect(() => {
+    if (!waStatus.hasQr || waStatus.isConnected) return;
     const waTimer = setInterval(() => {
       loadWaStatus();
-    }, 4000);
+    }, 6000);
     return () => clearInterval(waTimer);
-  }, []);
+  }, [waStatus.hasQr, waStatus.isConnected]);
 
   const handleSaveWaConfig = async () => {
     setWaSaving(true);

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { reportApi, attendanceApi } from '../services/api';
+import { reportApi, attendanceApi, clearApiCache } from '../services/api';
 import { exportToExcel, exportDateWiseExcel, exportDateWisePdf } from '../services/exportService';
 import AttendanceModal from '../components/AttendanceModal';
 import {
@@ -36,6 +36,9 @@ export default function DateWiseAttendance() {
   const dateCacheRef = useRef(new Map());
 
   const fetchRecords = async (forceRefresh = false) => {
+    if (forceRefresh) {
+      clearApiCache('/reports/date-wise');
+    }
     const cacheKey = `${selectedDate}_${department}_${search}`;
     if (!forceRefresh && dateCacheRef.current.has(cacheKey)) {
       setRecords(dateCacheRef.current.get(cacheKey));

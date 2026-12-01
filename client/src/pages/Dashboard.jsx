@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { dashboardApi, attendanceApi, rfidApi, attendanceRequestApi } from '../services/api';
+import { dashboardApi, attendanceApi, rfidApi, attendanceRequestApi, getCachedData, clearApiCache } from '../services/api';
 import StatsCard from '../components/StatsCard';
 import GreetingPopup from '../components/GreetingPopup';
 import VoiceSettingsModal from '../components/VoiceSettingsModal';
@@ -96,10 +96,13 @@ function playPunchTone(type = 'IN') {
 }
 
 export default function Dashboard({ onOpenSimulator, onOpenAttendanceModal }) {
-  const [stats, setStats] = useState(null);
-  const [charts, setCharts] = useState(null);
-  const [todayAttendance, setTodayAttendance] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const initialDashCache = getCachedData('/dashboard/stats');
+  const initialTodayCache = getCachedData('/attendance/today');
+
+  const [stats, setStats] = useState(initialDashCache?.stats || null);
+  const [charts, setCharts] = useState(initialDashCache?.charts || null);
+  const [todayAttendance, setTodayAttendance] = useState(initialTodayCache?.data || []);
+  const [loading, setLoading] = useState(!(initialDashCache && initialTodayCache));
   const [punchInput, setPunchInput] = useState('');
   const [punching, setPunching] = useState(false);
   const [lastPunchAlert, setLastPunchAlert] = useState(null);
@@ -237,7 +240,12 @@ export default function Dashboard({ onOpenSimulator, onOpenAttendanceModal }) {
   };
 
   useEffect(() => {
-    fetchData();
+    fetchData(Boolean(initialDashCache && initialTodayCache));
+
+    const handleDataUpdated = () => {
+      fetchData(true);
+    };
+    window.addEventListener('arshi:data-updated', handleDataUpdated);
 
     // Global USB RFID card reader listener (Key Wedge)
     // Most USB RFID readers send digits in rapid succession ending with Enter.
@@ -268,6 +276,7 @@ export default function Dashboard({ onOpenSimulator, onOpenAttendanceModal }) {
     window.addEventListener('keydown', handleGlobalKeyDown);
 
     return () => {
+      window.removeEventListener('arshi:data-updated', handleDataUpdated);
       window.removeEventListener('keydown', handleGlobalKeyDown);
     };
   }, []);
@@ -294,7 +303,10 @@ export default function Dashboard({ onOpenSimulator, onOpenAttendanceModal }) {
         <div className="flex items-center gap-2.5">
           {/* Refresh Button */}
           <button
-            onClick={() => fetchData()}
+            onClick={() => {
+              clearApiCache();
+              fetchData(false);
+            }}
             disabled={loading}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold transition-all shadow-sm"
             title="Refresh Attendance Data"

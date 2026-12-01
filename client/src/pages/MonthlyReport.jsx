@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { reportApi, employeeApi } from '../services/api';
+import { reportApi, employeeApi, clearApiCache } from '../services/api';
 import { exportToExcel, exportMonthlyExcel, exportMonthlyPdf } from '../services/exportService';
 import {
   FileSpreadsheet,
@@ -37,6 +37,9 @@ export default function MonthlyReport() {
 
   const fetchMonthlyReport = async (forceRefresh = false) => {
     if (!selectedEmployeeId || !selectedMonth) return;
+    if (forceRefresh) {
+      clearApiCache('/reports/monthly');
+    }
     const cacheKey = `${selectedEmployeeId}_${selectedMonth}`;
 
     // Instant Render from in-memory cache if available

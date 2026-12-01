@@ -6,6 +6,7 @@ import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
 import LiveScanSimulator from './components/LiveScanSimulator';
 import AttendanceModal from './components/AttendanceModal';
+import { clearApiCache } from './services/api';
 
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
@@ -24,7 +25,6 @@ function ProtectedLayout() {
   const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
   const [attendanceModalOpen, setAttendanceModalOpen] = useState(false);
   const [recordToEdit, setRecordToEdit] = useState(null);
-  const [refreshKey, setRefreshKey] = useState(0);
 
   if (loading) {
     return (
@@ -47,7 +47,8 @@ function ProtectedLayout() {
   };
 
   const handleScanComplete = () => {
-    setRefreshKey(prev => prev + 1);
+    clearApiCache();
+    window.dispatchEvent(new CustomEvent('arshi:data-updated'));
   };
 
   return (
@@ -62,7 +63,7 @@ function ProtectedLayout() {
           onOpenSimulator={() => setIsSimulatorOpen(true)}
         />
 
-        <main className="flex-1 p-3 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto" key={refreshKey}>
+        <main className="flex-1 p-3 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           <Routes>
             <Route
               path="/"

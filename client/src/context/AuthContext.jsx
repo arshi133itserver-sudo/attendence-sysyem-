@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { authApi } from '../services/api';
+import { authApi, clearApiCache } from '../services/api';
 
 const AuthContext = createContext();
 
@@ -31,6 +31,7 @@ export function AuthProvider({ children }) {
   }, [token]);
 
   const login = async (email, password) => {
+    clearApiCache();
     const res = await authApi.login({ email, password });
     if (res.success) {
       localStorage.setItem('arshi_token', res.token);
@@ -43,6 +44,7 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
+    clearApiCache();
     localStorage.removeItem('arshi_token');
     localStorage.removeItem('arshi_user');
     setToken(null);

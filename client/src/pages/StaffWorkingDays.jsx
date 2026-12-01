@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { reportApi } from '../services/api';
+import React, { useState, useEffect } from 'react';
+import { reportApi, clearApiCache, getCachedData } from '../services/api';
 import { exportAllStaffSummaryExcel, exportAllStaffSummaryPdf } from '../services/exportService';
 import {
   FileSpreadsheet,
@@ -17,31 +17,31 @@ export default function StaffWorkingDays() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   });
-  const [staffSummary, setStaffSummary] = useState([]);
-  const [loadedMonth, setLoadedMonth] = useState('');
+  const cachedInit = getCachedData(`/reports/all-monthly-summary?month=${selectedMonth}`);
+  const [staffSummary, setStaffSummary] = useState(cachedInit?.data || []);
+  const [loadedMonth, setLoadedMonth] = useState(cachedInit?.month || '');
   const [loading, setLoading] = useState(false);
   const [searchFilter, setSearchFilter] = useState('');
-  const cacheRef = useRef(new Map());
 
   const fetchSummary = async (forceRefresh = false) => {
     if (!selectedMonth) return;
-    const cacheKey = `summary_${selectedMonth}`;
-
-    if (!forceRefresh && cacheRef.current.has(cacheKey)) {
-      const cached = cacheRef.current.get(cacheKey);
-      setStaffSummary(cached.data);
-      setLoadedMonth(cached.month);
-      return;
+    if (forceRefresh) {
+      clearApiCache('/reports/all-monthly-summary');
+    } else {
+      const cached = getCachedData(`/reports/all-monthly-summary?month=${selectedMonth}`);
+      if (cached && cached.data) {
+        setStaffSummary(cached.data);
+        setLoadedMonth(cached.month || selectedMonth);
+        return;
+      }
     }
 
     setLoading(true);
     try {
       const res = await reportApi.getAllMonthlySummary(selectedMonth);
       if (res.success && res.data) {
-        const entry = { month: res.month || selectedMonth, data: res.data };
-        cacheRef.current.set(cacheKey, entry);
-        setStaffSummary(entry.data);
-        setLoadedMonth(entry.month);
+        setStaffSummary(res.data);
+        setLoadedMonth(res.month || selectedMonth);
       }
     } catch (err) {
       console.error('Failed to fetch staff working days summary:', err);
