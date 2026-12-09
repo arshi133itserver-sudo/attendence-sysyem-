@@ -224,6 +224,65 @@ export default function SelfiePunchModal({ isOpen, onClose, onSubmitted, employe
     });
   };
 
+  // Shared submit + WhatsApp photo share helper
+  const submitAndShareSelfie = async (photoDataUrl, punchType = requestedType) => {
+    setLoading(true);
+    setError('');
+
+    const payload = {
+      requestedType: punchType,
+      selfiePhoto: photoDataUrl,
+      remarks: remarks.trim() || `Direct selfie ${punchType} punch from Staff App`,
+      requestTime: new Date(),
+      location: location ? {
+        latitude: location.latitude,
+        longitude: location.longitude,
+        accuracy: location.accuracy
+      } : null
+    };
+
+    try {
+      if (Capacitor.isNativePlatform()) {
+        // On Android APK: Save attendance first so app switch to WhatsApp never interrupts the API save
+        const res = await attendanceRequestApi.submitSelfie(payload);
+        setSuccessMessage(res.message || `Attendance marked! Clock ${punchType} recorded successfully.`);
+        setSubmittedPunch({
+          requestedType: punchType,
+          photo: photoDataUrl,
+          location,
+          remarks,
+          time: new Date()
+        });
+        if (onSubmitted) onSubmitted(res);
+
+        await handleForwardToWhatsApp(photoDataUrl, punchType);
+      } else {
+        // On Web Browser: Trigger Web Share within user gesture while saving in parallel
+        const submitPromise = attendanceRequestApi.submitSelfie(payload).then((res) => {
+          setSuccessMessage(res.message || `Attendance marked! Clock ${punchType} recorded successfully.`);
+          setSubmittedPunch({
+            requestedType: punchType,
+            photo: photoDataUrl,
+            location,
+            remarks,
+            time: new Date()
+          });
+          if (onSubmitted) onSubmitted(res);
+        });
+
+        await handleForwardToWhatsApp(photoDataUrl, punchType);
+        await submitPromise;
+      }
+    } catch (err) {
+      console.error('Punch save error:', err);
+      setError(err.message || 'Server se connection nahi ho paya, WhatsApp share khola ja raha hai...');
+      // Still allow staff to share their watermarked selfie + details to WhatsApp even if offline/server error
+      await handleForwardToWhatsApp(photoDataUrl, punchType);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Instant Capture + Save Attendance + Auto-Share Selfie to WhatsApp in 1 Action
   const handleCaptureAndPunch = async () => {
     if (!videoRef.current) return;
@@ -248,7 +307,7 @@ export default function SelfiePunchModal({ isOpen, onClose, onSubmitted, employe
     // Draw Watermark
     drawWatermark(ctx, canvas.width, canvas.height, location);
 
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.84);
     setCapturedPhoto(dataUrl);
 
     // Stop video stream after capture
@@ -257,59 +316,7 @@ export default function SelfiePunchModal({ isOpen, onClose, onSubmitted, employe
       setStream(null);
     }
 
-    setLoading(true);
-    setError('');
-
-    const payload = {
-      requestedType,
-      selfiePhoto: dataUrl,
-      remarks: remarks.trim() || `Direct selfie ${requestedType} punch from Staff App`,
-      requestTime: new Date(),
-      location: location ? {
-        latitude: location.latitude,
-        longitude: location.longitude,
-        accuracy: location.accuracy
-      } : null
-    };
-
-    try {
-      if (Capacitor.isNativePlatform()) {
-        // On Android APK: Save attendance first so app switch to WhatsApp never interrupts the API save
-        const res = await attendanceRequestApi.submitSelfie(payload);
-        setSuccessMessage(res.message || `Attendance marked! Clock ${requestedType} recorded successfully.`);
-        setSubmittedPunch({
-          requestedType,
-          photo: dataUrl,
-          location,
-          remarks,
-          time: new Date()
-        });
-        if (onSubmitted) onSubmitted(res);
-
-        await handleForwardToWhatsApp(dataUrl, requestedType);
-      } else {
-        // On Web Browser: Trigger Web Share within user gesture while saving in parallel
-        const submitPromise = attendanceRequestApi.submitSelfie(payload).then((res) => {
-          setSuccessMessage(res.message || `Attendance marked! Clock ${requestedType} recorded successfully.`);
-          setSubmittedPunch({
-            requestedType,
-            photo: dataUrl,
-            location,
-            remarks,
-            time: new Date()
-          });
-          if (onSubmitted) onSubmitted(res);
-        });
-
-        await handleForwardToWhatsApp(dataUrl, requestedType);
-        await submitPromise;
-      }
-    } catch (err) {
-      console.error('Punch save error:', err);
-      setError(err.message || 'Failed to record selfie attendance.');
-    } finally {
-      setLoading(false);
-    }
+    await submitAndShareSelfie(dataUrl, requestedType);
   };
 
   // Capture photo without immediately submitting (for preview)
@@ -378,44 +385,7 @@ export default function SelfiePunchModal({ isOpen, onClose, onSubmitted, employe
       return;
     }
 
-    setLoading(true);
-    setError('');
-
-    // Trigger WhatsApp share immediately
-    const sharePromise = handleForwardToWhatsApp(capturedPhoto, requestedType);
-
-    try {
-      const payload = {
-        requestedType,
-        selfiePhoto: capturedPhoto,
-        remarks: remarks.trim() || `Direct selfie ${requestedType} punch from Staff App`,
-        requestTime: new Date(),
-        location: location ? {
-          latitude: location.latitude,
-          longitude: location.longitude,
-          accuracy: location.accuracy
-        } : null
-      };
-
-      const res = await attendanceRequestApi.submitSelfie(payload);
-      setSuccessMessage(res.message || `Attendance marked! Clock ${requestedType} recorded successfully.`);
-      
-      setSubmittedPunch({
-        requestedType,
-        photo: capturedPhoto,
-        location,
-        remarks,
-        time: new Date()
-      });
-
-      if (onSubmitted) onSubmitted(res);
-    } catch (err) {
-      setError(err.message || 'Failed to record selfie attendance.');
-    } finally {
-      setLoading(false);
-    }
-
-    await sharePromise;
+    await submitAndShareSelfie(capturedPhoto, requestedType);
   };
 
   if (!isOpen) return null;

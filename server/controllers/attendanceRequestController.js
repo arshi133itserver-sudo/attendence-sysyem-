@@ -135,17 +135,21 @@ exports.submitSelfieRequest = async (req, res) => {
       console.warn('⚠️ [WhatsApp] Notification failed:', err.message);
     });
 
-    // Log in RawScanLog for visibility
-    await RawScanLog.create({
-      cardUid: employee.rfidCardUid || 'SELFIE_DIRECT',
-      employee: employee._id,
-      deviceId: 'STAFF_SELFIE_APP',
-      timestamp: snapTime,
-      scanType: cleanType,
-      status: 'SELFIE_RECORDED',
-      message: `Direct Selfie ${cleanType} recorded by ${employee.fullName}`,
-      rawPayload: { requestId: newRequest._id, remarks, location }
-    });
+    // Log in RawScanLog for visibility (non-blocking)
+    try {
+      await RawScanLog.create({
+        cardUid: employee.rfidCardUid || 'SELFIE_DIRECT',
+        employee: employee._id,
+        deviceId: 'STAFF_SELFIE_APP',
+        timestamp: snapTime,
+        scanType: cleanType === 'OUT' ? 'OUT' : 'IN',
+        status: 'SELFIE_RECORDED',
+        message: `Direct Selfie ${cleanType} recorded by ${employee.fullName}`,
+        rawPayload: { requestId: newRequest._id, remarks, location }
+      });
+    } catch (logErr) {
+      console.warn('⚠️ [RawScanLog] Selfie log warning:', logErr.message);
+    }
 
     return res.status(201).json({
       success: true,
@@ -311,17 +315,21 @@ exports.approveRequest = async (req, res) => {
     request.reviewedAt = new Date();
     await request.save();
 
-    // Log raw scan
-    await RawScanLog.create({
-      cardUid: employee.rfidCardUid || 'SELFIE_VERIFIED',
-      employee: employee._id,
-      deviceId: 'SELFIE_APPROVED',
-      timestamp: snapTime,
-      scanType: cleanType,
-      status: 'SUCCESS',
-      message: `Selfie ${cleanType} approved by Admin for ${employee.fullName}`,
-      rawPayload: { requestId: request._id }
-    });
+    // Log raw scan (non-blocking)
+    try {
+      await RawScanLog.create({
+        cardUid: employee.rfidCardUid || 'SELFIE_VERIFIED',
+        employee: employee._id,
+        deviceId: 'SELFIE_APPROVED',
+        timestamp: snapTime,
+        scanType: cleanType === 'OUT' ? 'OUT' : 'IN',
+        status: 'SUCCESS',
+        message: `Selfie ${cleanType} approved by Admin for ${employee.fullName}`,
+        rawPayload: { requestId: request._id }
+      });
+    } catch (logErr) {
+      console.warn('⚠️ [RawScanLog] Approval log warning:', logErr.message);
+    }
 
     await AuditLog.create({
       action: `SELFIE_ATTENDANCE_APPROVED`,

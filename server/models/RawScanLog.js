@@ -36,6 +36,7 @@ const RawScanLogSchema = new mongoose.Schema({
       'UNAUTHORIZED_DEVICE',
       'SELFIE_PENDING',
       'SELFIE_APPROVED',
+      'SELFIE_RECORDED',
       'ERROR'
     ],
     required: true
