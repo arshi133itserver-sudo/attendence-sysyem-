@@ -20,19 +20,39 @@ import {
 export default function Sidebar({ isOpen, onClose }) {
   const { user, isAdmin, isStaff } = useAuth();
 
-  const navItems = isAdmin
+  const navSections = isAdmin
     ? [
-        { name: 'Dashboard', path: '/', icon: LayoutDashboard },
-        { name: 'Employees', path: '/employees', icon: Users },
-        { name: 'Date Attendance', path: '/date-wise', icon: CalendarCheck },
-        { name: 'Monthly Reports', path: '/monthly', icon: FileSpreadsheet },
-        { name: 'Staff Working Days', path: '/staff-working-days', icon: ClipboardList },
-        { name: 'Raw RFID Scans', path: '/raw-scans', icon: Cpu },
-        { name: 'Tablet Gate Kiosk', path: '/kiosk', icon: Tablet },
-        { name: 'Settings', path: '/settings', icon: Settings }
+        {
+          label: 'Overview',
+          items: [
+            { name: 'Dashboard', path: '/', icon: LayoutDashboard },
+            { name: 'Employees', path: '/employees', icon: Users }
+          ]
+        },
+        {
+          label: 'Attendance & Reports',
+          items: [
+            { name: 'Date Attendance', path: '/date-wise', icon: CalendarCheck },
+            { name: 'Monthly Reports', path: '/monthly', icon: FileSpreadsheet },
+            { name: 'Staff Working Days', path: '/staff-working-days', icon: ClipboardList }
+          ]
+        },
+        {
+          label: 'Hardware & Config',
+          items: [
+            { name: 'Raw RFID Scans', path: '/raw-scans', icon: Cpu },
+            { name: 'Tablet Gate Kiosk', path: '/kiosk', icon: Tablet },
+            { name: 'Settings', path: '/settings', icon: Settings }
+          ]
+        }
       ]
     : [
-        { name: 'My Attendance Portal', path: '/my-attendance', icon: UserCheck }
+        {
+          label: 'Staff Portal',
+          items: [
+            { name: 'My Attendance Portal', path: '/my-attendance', icon: UserCheck }
+          ]
+        }
       ];
 
   const employee = user?.employee || {};
@@ -101,36 +121,47 @@ export default function Sidebar({ isOpen, onClose }) {
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.path}
-                to={item.path}
-                onClick={onClose}
-                end={item.path === '/'}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 ${
-                    isActive
-                      ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-600/30 font-bold translate-x-0.5'
-                      : 'text-slate-400 hover:text-white hover:bg-white/5 hover:translate-x-0.5'
-                  }`
-                }
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{item.name}</span>
-              </NavLink>
-            );
-          })}
+        <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto">
+          {navSections.map((section) => (
+            <div key={section.label} className="space-y-1">
+              <p className="px-3.5 pb-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-slate-500">
+                {section.label}
+              </p>
+              {section.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.path}
+                    to={item.path}
+                    onClick={onClose}
+                    end={item.path === '/'}
+                    className={({ isActive }) =>
+                      `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 ${
+                        isActive
+                          ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-600/30 font-bold translate-x-0.5'
+                          : 'text-slate-400 hover:text-white hover:bg-white/5 hover:translate-x-0.5'
+                      }`
+                    }
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{item.name}</span>
+                  </NavLink>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         {/* Staff Profile Quick Card in Sidebar (for staff view) */}
         {!isAdmin && (
           <div className="p-4 mx-3 mb-3 rounded-2xl bg-slate-800/70 border border-slate-700/60 text-xs">
             <div className="flex items-center gap-2.5 mb-2">
-              <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
-                {(employee.fullName || user?.name || 'S').charAt(0).toUpperCase()}
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 text-white flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden ring-2 ring-emerald-500/30">
+                {employee.profilePhoto ? (
+                  <img src={employee.profilePhoto} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  (employee.fullName || user?.name || 'S').charAt(0).toUpperCase()
+                )}
               </div>
               <div className="min-w-0">
                 <p className="font-bold text-white truncate text-xs">{employee.fullName || user?.name}</p>

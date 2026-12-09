@@ -23,7 +23,10 @@ import {
   ShieldCheck,
   Sparkles,
   MapPin,
-  RefreshCw
+  RefreshCw,
+  Droplets,
+  Cake,
+  PhoneCall
 } from 'lucide-react';
 
 export default function StaffPortal() {
@@ -140,11 +143,11 @@ export default function StaffPortal() {
   }).format(currentTime);
 
   return (
-    <div className="space-y-6 pb-8">
+    <div className="space-y-5 sm:space-y-6 pb-24 lg:pb-8 animate-fade-in">
       {/* Top Welcome & Live IST Clock Bar */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+      <div className="pro-toolbar flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center font-bold">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500/20 to-teal-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 flex items-center justify-center font-bold shadow-sm">
             <Sparkles className="w-5 h-5 text-emerald-500" />
           </div>
           <div>
@@ -152,58 +155,63 @@ export default function StaffPortal() {
               <span>Namaste, {employee.fullName || user?.name || 'Staff Member'}!</span>
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Welcome to your personal attendance portal
+              Personal attendance overview & instant selfie portal
             </p>
           </div>
         </div>
 
         {/* Live IST Time Badge */}
         <div className="flex items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs font-bold text-slate-800 dark:text-slate-200">
-            <Clock className="w-3.5 h-3.5 text-brand-600" />
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 font-mono text-xs font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+            <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>{istTimeString}</span>
             <span className="text-slate-400">|</span>
-            <span className="text-slate-500 font-medium">{istDateString}</span>
+            <span className="text-slate-500 dark:text-slate-400 font-medium">{istDateString}</span>
           </div>
 
           <button
             onClick={() => fetchStaffData(true)}
             disabled={refreshing}
-            className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors"
+            className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60 transition-colors active:scale-95"
             title="Refresh Attendance Data"
           >
-            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-brand-600' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-emerald-600' : ''}`} />
           </button>
         </div>
       </div>
 
       {/* Staff Hero Profile Portfolio Card */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-950 to-brand-950 border border-brand-500/30 rounded-3xl p-5 sm:p-7 text-white shadow-xl relative overflow-hidden">
+      <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 border border-emerald-500/25 rounded-3xl p-5 sm:p-7 text-white shadow-xl shadow-slate-950/20 relative overflow-hidden">
         {/* Background glow decoration */}
-        <div className="absolute -right-20 -bottom-20 w-64 h-64 bg-brand-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -right-20 -bottom-20 w-64 h-64 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -top-16 w-48 h-48 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative z-10">
           {/* Avatar and Essential Info */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-5 w-full lg:w-auto">
-            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-tr from-brand-600 to-emerald-400 text-white font-black text-3xl sm:text-4xl flex items-center justify-center shadow-lg shadow-brand-500/30 overflow-hidden shrink-0 border-2 border-white/20">
-              {employee.profilePhoto ? (
-                <img src={employee.profilePhoto} alt="" className="w-full h-full object-cover" />
-              ) : (
-                (employee.fullName || user?.name || 'S').charAt(0).toUpperCase()
-              )}
+            <div className="relative shrink-0">
+              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 text-white font-black text-3xl sm:text-4xl flex items-center justify-center shadow-lg shadow-emerald-500/30 overflow-hidden border-2 border-white/20">
+                {employee.profilePhoto ? (
+                  <img src={employee.profilePhoto} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  (employee.fullName || user?.name || 'S').charAt(0).toUpperCase()
+                )}
+              </div>
+              <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-400 border-2 border-slate-900 shadow" title="Active Staff" />
             </div>
 
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                <span className="text-[10px] uppercase font-bold tracking-widest px-2.5 py-0.5 rounded-full bg-brand-500/20 text-brand-300 border border-brand-500/30">
-                  Staff Portfolio
+                <span className="text-[10px] uppercase font-bold tracking-widest px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                  Verified Staff
                 </span>
-                <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-white/10 text-emerald-300 border border-white/10">
+                <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-white/10 text-teal-200 border border-white/15">
                   ID: {employee.employeeId || 'ARS-001'}
                 </span>
                 {employee.bloodGroup && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 flex items-center gap-1">
-                    🩸 Blood: {employee.bloodGroup}
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-500/30 flex items-center gap-1">
+                    <Droplets className="w-3 h-3 text-rose-400" />
+                    <span>{employee.bloodGroup}</span>
                   </span>
                 )}
               </div>
@@ -213,7 +221,7 @@ export default function StaffPortal() {
               </h1>
 
               <p className="text-xs sm:text-sm text-slate-300 font-semibold mt-0.5">
-                {employee.designation || 'Staff'} • <span className="text-brand-300">{employee.department || 'General'}</span>
+                {employee.designation || 'Staff'} • <span className="text-emerald-300">{employee.department || 'General'}</span>
               </p>
 
               {/* Personal details row */}
@@ -239,11 +247,11 @@ export default function StaffPortal() {
           </div>
 
           {/* Quick Action Buttons on Top Banner */}
-          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto justify-start lg:justify-end pt-2 lg:pt-0 border-t border-slate-800 lg:border-t-0">
+          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto justify-start lg:justify-end pt-3 lg:pt-0 border-t border-white/10 lg:border-t-0">
             {/* Selfie Present Punch Button */}
             <button
               onClick={() => setSelfieModalOpen(true)}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-xs font-black transition-all flex items-center gap-2 shadow-lg shadow-emerald-500/25 active:scale-95"
+              className="flex-1 sm:flex-none justify-center px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-xs font-black transition-all flex items-center gap-2 shadow-lg shadow-emerald-500/30 active:scale-95"
               title="Punch Attendance via Live Camera Selfie"
             >
               <Camera className="w-4 h-4" />
@@ -253,17 +261,17 @@ export default function StaffPortal() {
             {/* My ID Card Modal Trigger */}
             <button
               onClick={() => setIdCardOpen(true)}
-              className="px-3.5 py-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-white text-xs font-bold transition-colors flex items-center gap-1.5 border border-slate-700 active:scale-95"
+              className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition-colors flex items-center gap-1.5 border border-white/15 active:scale-95 backdrop-blur-sm"
               title="View & Print Official Staff ID Card"
             >
-              <CreditCard className="w-4 h-4 text-brand-400" />
+              <CreditCard className="w-4 h-4 text-emerald-300" />
               <span>My ID Card</span>
             </button>
 
             {/* Export Timesheets */}
             <button
               onClick={handleExportExcel}
-              className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-md shadow-emerald-700/20 active:scale-95"
+              className="px-3 py-2.5 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-md shadow-emerald-700/20 active:scale-95 border border-emerald-400/20"
               title="Download Monthly Timesheet in Excel format"
             >
               <FileSpreadsheet className="w-4 h-4" />
@@ -271,7 +279,7 @@ export default function StaffPortal() {
             </button>
             <button
               onClick={handleExportPdf}
-              className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-md shadow-rose-700/20 active:scale-95"
+              className="px-3 py-2.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-md shadow-rose-700/20 active:scale-95 border border-rose-400/20"
               title="Download Monthly Timesheet in PDF format"
             >
               <FileText className="w-4 h-4" />
@@ -281,80 +289,86 @@ export default function StaffPortal() {
         </div>
 
         {/* Extended Employee Profile Details (DOB, Blood Group, Address, Emergency Contact) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-4 border-t border-slate-800/80 text-xs">
-          <div className="bg-slate-800/50 rounded-xl p-2.5 border border-slate-700/50">
-            <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">
-              🩸 Blood Group
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-4 border-t border-white/10 text-xs relative z-10">
+          <div className="bg-white/5 backdrop-blur-sm rounded-xl p-3 border border-white/10">
+            <span className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1.5 mb-1">
+              <Droplets className="w-3 h-3 text-rose-400" />
+              <span>Blood Group</span>
             </span>
-            <span className="font-bold text-red-400">
+            <span className="font-bold text-rose-300">
               {employee.bloodGroup || 'Not specified'}
             </span>
           </div>
 
-          <div className="bg-slate-800/50 rounded-xl p-2.5 border border-slate-700/50">
-            <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">
-              🎂 Date of Birth
+          <div className="bg-white/5 backdrop-blur-sm rounded-xl p-3 border border-white/10">
+            <span className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1.5 mb-1">
+              <Cake className="w-3 h-3 text-amber-300" />
+              <span>Date of Birth</span>
             </span>
-            <span className="font-medium text-slate-200">
+            <span className="font-semibold text-slate-100">
               {formattedDob || 'Not specified'}
             </span>
           </div>
 
-          <div className="bg-slate-800/50 rounded-xl p-2.5 border border-slate-700/50">
-            <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">
-              🚨 Emergency Contact
+          <div className="bg-white/5 backdrop-blur-sm rounded-xl p-3 border border-white/10">
+            <span className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1.5 mb-1">
+              <PhoneCall className="w-3 h-3 text-emerald-300" />
+              <span>Emergency Contact</span>
             </span>
-            <span className="font-mono font-medium text-amber-300">
+            <span className="font-mono font-semibold text-amber-200">
               {employee.emergencyContact || 'Not specified'}
             </span>
           </div>
 
-          <div className="bg-slate-800/50 rounded-xl p-2.5 border border-slate-700/50">
-            <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">
-              📅 Date of Joining
+          <div className="bg-white/5 backdrop-blur-sm rounded-xl p-3 border border-white/10">
+            <span className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1.5 mb-1">
+              <Calendar className="w-3 h-3 text-sky-300" />
+              <span>Date of Joining</span>
             </span>
-            <span className="font-medium text-slate-200">
+            <span className="font-semibold text-slate-100">
               {formattedJoiningDate || 'Active'}
             </span>
           </div>
         </div>
 
         {employee.address && (
-          <div className="mt-3 flex items-center gap-2 text-xs text-slate-300 bg-slate-800/30 px-3 py-2 rounded-xl border border-slate-700/40">
-            <MapPin className="w-3.5 h-3.5 text-brand-400 shrink-0" />
+          <div className="mt-3 flex items-center gap-2 text-xs text-slate-300 bg-white/5 px-3.5 py-2.5 rounded-xl border border-white/10 relative z-10">
+            <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span className="truncate">
-              <strong>Address:</strong> {employee.address}
+              <strong className="text-white">Address:</strong> {employee.address}
             </span>
           </div>
         )}
       </div>
 
       {/* Today's Real-Time Attendance Status Card */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-sm">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+      <div className="pro-card p-5 sm:p-6">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
           <div>
             <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-              <Clock className="w-4 h-4 text-brand-600" />
-              <span>Today's Attendance Status</span>
+              <span className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <Clock className="w-4 h-4" />
+              </span>
+              <span>Today&apos;s Attendance Status</span>
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Real-time gate punch status for today ({istDateString})
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Real-time gate & selfie punch status for {istDateString}
             </p>
           </div>
 
           {/* Today Status Pill */}
           {todayRecord && todayRecord.isWorkingNow ? (
-            <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-bold shadow-sm">
+            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-xs font-bold shadow-sm">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>Currently Working Now (Clocked IN at {new Date(todayRecord.firstInTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })})</span>
+              <span>Working Now (IN at {new Date(todayRecord.firstInTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })})</span>
             </div>
           ) : todayRecord && todayRecord.lastOutTime ? (
-            <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-blue-500/10 border border-blue-500/30 text-blue-600 dark:text-blue-400 text-xs font-bold">
+            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-700 dark:text-blue-400 text-xs font-bold">
               <CheckCircle className="w-4 h-4 text-blue-500" />
-              <span>Shift Completed Today ({todayRecord.totalWorkingHoursFormatted} recorded)</span>
+              <span>Shift Completed ({todayRecord.totalWorkingHoursFormatted})</span>
             </div>
           ) : (
-            <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-bold">
+            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 text-xs font-bold">
               <Clock className="w-4 h-4 text-amber-500" />
               <span>Not Clocked IN Yet Today</span>
             </div>
@@ -362,34 +376,34 @@ export default function StaffPortal() {
         </div>
 
         {/* 3 Metrics: Clock IN, Clock OUT, Working Hours */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4">
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60">
-            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
-              Clock IN (पहला प्रवेश)
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-4 pt-4">
+          <div className="p-3 sm:p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 border-t-2 border-t-emerald-500">
+            <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
+              Clock IN
             </span>
-            <span className="text-lg sm:text-xl font-mono font-extrabold text-emerald-600 dark:text-emerald-400">
+            <span className="text-base sm:text-xl font-mono font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
               {todayRecord?.firstInTime
                 ? new Date(todayRecord.firstInTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
                 : '--:--'}
             </span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60">
-            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
-              Clock OUT (अंतिम प्रस्थान)
+          <div className="p-3 sm:p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 border-t-2 border-t-blue-500">
+            <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
+              Clock OUT
             </span>
-            <span className="text-lg sm:text-xl font-mono font-extrabold text-blue-600 dark:text-blue-400">
+            <span className="text-base sm:text-xl font-mono font-extrabold text-blue-600 dark:text-blue-400 tabular-nums">
               {todayRecord?.lastOutTime
                 ? new Date(todayRecord.lastOutTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
                 : '--:--'}
             </span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60">
-            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
-              Today Total Hours (कुल कार्य समय)
+          <div className="p-3 sm:p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 border-t-2 border-t-slate-400 dark:border-t-slate-500">
+            <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
+              Total Hours
             </span>
-            <span className="text-lg sm:text-xl font-mono font-extrabold text-slate-900 dark:text-white">
+            <span className="text-base sm:text-xl font-mono font-extrabold text-slate-900 dark:text-white tabular-nums">
               {todayRecord?.totalWorkingHoursFormatted || '0h 00m'}
             </span>
           </div>
@@ -845,6 +859,36 @@ export default function StaffPortal() {
         onClose={() => setSelfieModalOpen(false)}
         onSubmitted={() => fetchStaffData(true)}
       />
+
+      {/* Native-feeling Sticky Mobile Action Bar (Phone / APK only) */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-slate-800/80 px-4 pt-2.5 pb-safe shadow-[0_-8px_24px_rgba(15,23,42,0.08)]">
+        <div className="max-w-md mx-auto flex items-center gap-2.5">
+          <button
+            onClick={() => setIdCardOpen(true)}
+            className="flex flex-col items-center justify-center px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-bold active:scale-95 transition-transform"
+          >
+            <CreditCard className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mb-0.5" />
+            <span>ID Card</span>
+          </button>
+
+          <button
+            onClick={() => setSelfieModalOpen(true)}
+            className="flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-500 text-white font-black text-xs shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+          >
+            <Camera className="w-4 h-4" />
+            <span>Take Selfie & Punch</span>
+          </button>
+
+          <button
+            onClick={() => fetchStaffData(true)}
+            disabled={refreshing}
+            className="flex flex-col items-center justify-center px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-bold active:scale-95 transition-transform"
+          >
+            <RefreshCw className={`w-4 h-4 text-slate-600 dark:text-slate-300 mb-0.5 ${refreshing ? 'animate-spin text-emerald-600' : ''}`} />
+            <span>Sync</span>
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

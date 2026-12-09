@@ -44,46 +44,51 @@ export default function RawScans() {
   }, [statusFilter, cardUidSearch]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6 animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-            Raw RFID Scan Events & Hardware Audit
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Immutable log of every scan received from ESP32 readers, debounce rejects, and invalid cards
-          </p>
+      <div className="pro-toolbar flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shadow-md shadow-emerald-600/25 shrink-0">
+            <Cpu className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+              Raw RFID Scan Events & Hardware Audit
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Immutable log of scans from ESP32 readers, selfie punches, and debounced rejects
+            </p>
+          </div>
         </div>
 
         <button
           onClick={() => fetchLogs(true)}
-          className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 text-xs font-bold shadow-sm hover:bg-slate-100 dark:hover:bg-slate-800 transition-all self-start sm:self-auto"
+          className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold shadow-sm hover:bg-slate-100 dark:hover:bg-slate-700 transition-all self-start sm:self-auto"
         >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh Scan Logs</span>
+          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-emerald-600' : ''}`} />
+          <span>Refresh Logs</span>
         </button>
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3">
+      <div className="pro-card p-4 flex flex-col md:flex-row items-center justify-between gap-3">
         <div className="relative w-full md:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
           <input
             type="text"
             placeholder="Search by RFID Card UID..."
             value={cardUidSearch}
             onChange={(e) => setCardUidSearch(e.target.value.toUpperCase())}
-            className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs font-mono uppercase text-slate-900 dark:text-white font-bold focus:ring-2 focus:ring-brand-500 focus:outline-none"
+            className="pro-input !pl-10 !font-mono uppercase !font-bold"
           />
         </div>
 
         <div className="flex items-center gap-2 w-full md:w-auto">
-          <span className="text-xs font-bold text-slate-500 uppercase">Status:</span>
+          <span className="text-[11px] font-bold text-slate-500 uppercase">Status:</span>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-brand-500 focus:outline-none"
+            className="pro-select"
           >
             <option value="">All Statuses</option>
             <option value="SUCCESS">SUCCESS (IN / OUT)</option>
@@ -95,7 +100,7 @@ export default function RawScans() {
       </div>
 
       {/* Logs Table */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-sm overflow-hidden">
+      <div className="pro-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>

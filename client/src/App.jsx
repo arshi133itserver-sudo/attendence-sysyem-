@@ -28,10 +28,26 @@ function ProtectedLayout() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-900 text-white font-mono">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-4 border-brand-500 border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-xs tracking-wider uppercase text-slate-400">Loading Arshi Attendance System...</p>
+      <div className="min-h-[100dvh] flex items-center justify-center bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white px-6">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <div className="relative">
+            <img
+              src="/arshi_logo.png"
+              alt="Arshi Enterprises"
+              className="w-14 h-14 rounded-2xl object-cover shadow-xl shadow-emerald-500/25 border border-emerald-500/30"
+              onError={(e) => { e.target.style.display = 'none'; }}
+            />
+            <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 border-2 border-slate-950 animate-ping" />
+          </div>
+          <div className="space-y-1">
+            <p className="text-sm font-black tracking-wider uppercase text-white">Arshi Enterprises</p>
+            <p className="text-[11px] font-mono tracking-wider uppercase text-emerald-300/80">
+              Loading Smart Attendance System...
+            </p>
+          </div>
+          <div className="w-40 h-1 rounded-full bg-slate-800 overflow-hidden">
+            <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 animate-pulse" />
+          </div>
         </div>
       </div>
     );
