@@ -33,25 +33,38 @@ exports.getDashboardStats = async (req, res) => {
     let lateArrivals = 0;
     let earlyDepartures = 0;
     let totalMinutesToday = 0;
+    const nowMs = Date.now();
+
+    const getLiveMinutesForRecord = (rec) => {
+      let mins = rec.totalWorkingMinutes || 0;
+      const sessions = rec.sessions || [];
+      if (sessions.length > 0) {
+        const lastSession = sessions[sessions.length - 1];
+        if (!lastSession.outTime && lastSession.inTime) {
+          mins += Math.max(0, Math.round((nowMs - new Date(lastSession.inTime).getTime()) / 60000));
+        }
+      }
+      return mins;
+    };
 
     todayRecords.forEach(rec => {
       if (rec.sessions && rec.sessions.length > 0) {
         presentToday++;
         const lastSession = rec.sessions[rec.sessions.length - 1];
-        if (lastSession.outTime === null) {
+        if (!lastSession.outTime) {
           currentlyWorking++;
         }
       }
 
       if (rec.isLate) lateArrivals++;
       if (rec.isEarlyExit) earlyDepartures++;
-      totalMinutesToday += rec.totalWorkingMinutes || 0;
+      totalMinutesToday += getLiveMinutesForRecord(rec);
     });
 
     const absentToday = Math.max(0, totalEmployees - presentToday);
 
-    // Monthly Attendance Percentage Calculation
-    const currentDay = new Date().getDate();
+    // Monthly Attendance Percentage Calculation (using IST day-of-month)
+    const currentDay = Number(todayStr.split('-')[2]) || new Date().getDate();
     const potentialAttendances = Math.max(1, totalEmployees * currentDay);
     const actualAttendances = monthRecords.filter(r => r.sessions && r.sessions.length > 0).length;
     const monthlyAttendancePercentage = Math.min(100, Math.round((actualAttendances / potentialAttendances) * 100));
@@ -81,13 +94,16 @@ exports.getDashboardStats = async (req, res) => {
 
     // Employee Working-Hours Top Comparison Today
     const workingHoursComparison = todayRecords
-      .map(r => ({
-        name: r.employee ? r.employee.fullName : 'Unknown',
-        employeeId: r.employee ? r.employee.employeeId : '',
-        department: r.employee ? r.employee.department : '',
-        hours: Number(((r.totalWorkingMinutes || 0) / 60).toFixed(1)),
-        formattedHours: formatMinutes(r.totalWorkingMinutes || 0)
-      }))
+      .map(r => {
+        const liveMins = getLiveMinutesForRecord(r);
+        return {
+          name: r.employee ? r.employee.fullName : 'Unknown',
+          employeeId: r.employee ? r.employee.employeeId : '',
+          department: r.employee ? r.employee.department : '',
+          hours: Number((liveMins / 60).toFixed(1)),
+          formattedHours: formatMinutes(liveMins)
+        };
+      })
       .sort((a, b) => b.hours - a.hours)
       .slice(0, 10);
 

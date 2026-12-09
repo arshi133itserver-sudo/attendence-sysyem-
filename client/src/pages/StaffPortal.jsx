@@ -52,15 +52,16 @@ export default function StaffPortal() {
 
   const empId = user?.employee?._id || user?.employee;
 
-  const fetchStaffData = async (isManual = false) => {
+  const fetchStaffData = async (isManual = false, isSilent = false) => {
     if (!empId) return;
     if (isManual) setRefreshing(true);
-    else setLoading(true);
+    else if (!isSilent) setLoading(true);
 
     try {
+      const reqOpts = isManual || isSilent ? { noCache: true } : {};
       const [res, todayRes] = await Promise.all([
-        reportApi.getMonthly(empId, selectedMonth),
-        attendanceApi.getToday().catch(() => ({ success: false }))
+        reportApi.getMonthly(empId, selectedMonth, reqOpts),
+        attendanceApi.getToday(reqOpts).catch(() => ({ success: false }))
       ]);
 
       if (res.success) {
@@ -81,7 +82,28 @@ export default function StaffPortal() {
   };
 
   useEffect(() => {
-    fetchStaffData();
+    fetchStaffData(false, false);
+
+    // Real-time live polling every 12s while app/tab is visible
+    const pollTimer = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        fetchStaffData(false, true);
+      }
+    }, 12000);
+
+    const handleResumeRefresh = () => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        fetchStaffData(false, true);
+      }
+    };
+    window.addEventListener('focus', handleResumeRefresh);
+    document.addEventListener('visibilitychange', handleResumeRefresh);
+
+    return () => {
+      clearInterval(pollTimer);
+      window.removeEventListener('focus', handleResumeRefresh);
+      document.removeEventListener('visibilitychange', handleResumeRefresh);
+    };
   }, [empId, selectedMonth]);
 
   const handleExportExcel = () => {

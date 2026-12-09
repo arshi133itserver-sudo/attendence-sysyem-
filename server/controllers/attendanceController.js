@@ -46,6 +46,10 @@ exports.getTodayAttendance = async (req, res) => {
         if (sessions.length > 0 && sessions[sessions.length - 1].outTime === null) {
           isWorkingNow = true;
           currentStatus = 'Working';
+          const openIn = sessions[sessions.length - 1].inTime;
+          if (openIn) {
+            totalMinutes += Math.max(0, Math.round((Date.now() - new Date(openIn).getTime()) / 60000));
+          }
         } else if (sessions.length > 0) {
           currentStatus = att.status || 'Present';
         }

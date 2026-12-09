@@ -118,13 +118,14 @@ export default function Dashboard({ onOpenSimulator, onOpenAttendanceModal }) {
   const keyBuffer = useRef('');
   const lastKeyTime = useRef(Date.now());
 
-  const fetchData = async (isSilent = false) => {
+  const fetchData = async (isSilent = false, forceLive = false) => {
     if (!isSilent) setLoading(true);
     try {
+      const reqOpts = forceLive ? { noCache: true } : {};
       const [dashRes, todayRes, pendingRes] = await Promise.all([
-        dashboardApi.getStats(),
-        attendanceApi.getToday(),
-        attendanceRequestApi.getPending().catch(() => ({ success: false, count: 0 }))
+        dashboardApi.getStats(reqOpts),
+        attendanceApi.getToday(reqOpts),
+        attendanceRequestApi.getPending(reqOpts).catch(() => ({ success: false, count: 0 }))
       ]);
 
       if (pendingRes && pendingRes.success) {
@@ -221,8 +222,8 @@ export default function Dashboard({ onOpenSimulator, onOpenAttendanceModal }) {
       }
 
       setPunchInput('');
-      // Instant silent refresh
-      await fetchData(true);
+      // Instant live refresh bypassing cache
+      await fetchData(true, true);
     } catch (err) {
       playPunchTone('ERROR');
       setLastPunchAlert({
@@ -240,12 +241,27 @@ export default function Dashboard({ onOpenSimulator, onOpenAttendanceModal }) {
   };
 
   useEffect(() => {
-    fetchData(Boolean(initialDashCache && initialTodayCache));
+    fetchData(Boolean(initialDashCache && initialTodayCache), true);
 
     const handleDataUpdated = () => {
-      fetchData(true);
+      fetchData(true, true);
     };
     window.addEventListener('arshi:data-updated', handleDataUpdated);
+
+    // Real-time live polling every 10s while tab/app is visible so all 8 KPI cards update live
+    const pollTimer = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        fetchData(true, true);
+      }
+    }, 10000);
+
+    const handleFocusOrVisible = () => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        fetchData(true, true);
+      }
+    };
+    window.addEventListener('focus', handleFocusOrVisible);
+    document.addEventListener('visibilitychange', handleFocusOrVisible);
 
     // Global USB RFID card reader listener (Key Wedge)
     // Most USB RFID readers send digits in rapid succession ending with Enter.
@@ -276,7 +292,10 @@ export default function Dashboard({ onOpenSimulator, onOpenAttendanceModal }) {
     window.addEventListener('keydown', handleGlobalKeyDown);
 
     return () => {
+      clearInterval(pollTimer);
       window.removeEventListener('arshi:data-updated', handleDataUpdated);
+      window.removeEventListener('focus', handleFocusOrVisible);
+      document.removeEventListener('visibilitychange', handleFocusOrVisible);
       window.removeEventListener('keydown', handleGlobalKeyDown);
     };
   }, []);

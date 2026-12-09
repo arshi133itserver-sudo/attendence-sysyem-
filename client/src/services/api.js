@@ -152,7 +152,7 @@ export const rfidApi = {
 };
 
 export const attendanceApi = {
-  getToday: () => apiRequest('/attendance/today'),
+  getToday: (opts = {}) => apiRequest('/attendance/today', opts),
   getByDate: (date, department, search) => {
     return apiRequest(`/attendance/date${buildQueryString({ date, department, search })}`);
   },
@@ -169,15 +169,15 @@ export const attendanceApi = {
 };
 
 export const dashboardApi = {
-  getStats: () => apiRequest('/dashboard/stats')
+  getStats: (opts = {}) => apiRequest('/dashboard/stats', opts)
 };
 
 export const reportApi = {
   getDateWise: (date, department, search) => {
     return apiRequest(`/reports/date-wise${buildQueryString({ date, department, search })}`);
   },
-  getMonthly: (employeeId, month) =>
-    apiRequest(`/reports/monthly?employeeId=${employeeId}&month=${month}`),
+  getMonthly: (employeeId, month, opts = {}) =>
+    apiRequest(`/reports/monthly?employeeId=${employeeId}&month=${month}`, opts),
   getAllMonthlySummary: (month, department, search) =>
     apiRequest(`/reports/all-monthly-summary${buildQueryString({ month, department, search })}`)
 };
@@ -216,7 +216,7 @@ export const attendanceRequestApi = {
       body: JSON.stringify(data)
     }),
   getMyRequests: () => apiRequest('/attendance-requests/my-requests'),
-  getPending: () => apiRequest('/attendance-requests/pending'),
+  getPending: (opts = {}) => apiRequest('/attendance-requests/pending', opts),
   getAll: (params = {}) => apiRequest(`/attendance-requests${buildQueryString(params)}`),
   approve: (id) =>
     apiRequest(`/attendance-requests/${id}/approve`, {
