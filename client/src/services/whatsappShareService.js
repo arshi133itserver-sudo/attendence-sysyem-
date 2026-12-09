@@ -56,13 +56,17 @@ export async function shareSelfiePunchToWhatsApp({
   // 1. Android APK Native Share via WhatsAppShare Plugin (Attaches real image + caption directly)
   if (Capacitor.isNativePlatform()) {
     try {
-      await WhatsAppShare.share({
+      const nativeRes = await WhatsAppShare.share({
         photo: photo || '',
         text: shareText
       });
-      return { method: 'native-apk', withPhoto: Boolean(photo) };
+      return { method: 'native-apk', withPhoto: Boolean(nativeRes?.withPhoto ?? photo) };
     } catch (nativeErr) {
-      console.warn('Native WhatsAppShare error:', nativeErr);
+      console.error('Native WhatsAppShare error:', nativeErr);
+      // Do NOT silently fall back to text-only link when a photo was captured if Web Share can handle files
+      if (!navigator.canShare) {
+        throw nativeErr;
+      }
     }
   }
 
