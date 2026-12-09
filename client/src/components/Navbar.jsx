@@ -16,7 +16,7 @@ export default function Navbar({ onOpenSimulator, onOpenSidebar }) {
   }, []);
 
   return (
-    <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 flex items-center justify-between sticky top-0 z-30 transition-colors">
+    <header className="h-16 bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 px-3 sm:px-6 flex items-center justify-between sticky top-0 z-30 transition-colors shadow-sm shadow-slate-900/[0.03]">
       <div className="flex items-center gap-2 sm:gap-4">
         {/* Mobile Hamburger Menu Toggle Button */}
         <button
@@ -29,13 +29,13 @@ export default function Navbar({ onOpenSimulator, onOpenSidebar }) {
         </button>
 
         {/* Live Clock Display (Hidden on very small screens, visible on sm+) */}
-        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono text-xs font-semibold">
-          <Clock className="w-3.5 h-3.5 text-brand-600" />
+        <div className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/60 text-slate-700 dark:text-slate-300 font-mono text-xs font-semibold">
+          <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
           <span>
             {time.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
           </span>
           <span className="text-slate-400 dark:text-slate-500">|</span>
-          <span className="text-brand-600 dark:text-brand-400">
+          <span className="text-emerald-600 dark:text-emerald-400 font-bold tabular-nums">
             {time.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
           </span>
         </div>
@@ -93,8 +93,8 @@ export default function Navbar({ onOpenSimulator, onOpenSidebar }) {
         </button>
 
         {/* User Badge */}
-        <div className="flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-800">
-          <div className="w-8 h-8 rounded-full bg-brand-600 text-white flex items-center justify-center font-bold text-xs shadow-sm">
+        <div className="flex items-center gap-2.5 pl-2.5 border-l border-slate-200 dark:border-slate-800">
+          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-400 text-white flex items-center justify-center font-black text-xs shadow-md shadow-emerald-500/25 ring-2 ring-emerald-500/20">
             {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
           </div>
           <div className="hidden md:block text-left text-xs">

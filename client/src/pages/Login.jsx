@@ -31,8 +31,12 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-[100dvh] w-full flex flex-col justify-center sm:items-center p-0 sm:p-4 bg-gradient-to-br from-slate-900 via-slate-950 to-emerald-950">
-      <div className="w-full sm:max-w-md min-h-[100dvh] sm:min-h-0 bg-white dark:bg-slate-900/95 sm:border sm:border-slate-200 dark:sm:border-slate-800 sm:rounded-3xl shadow-2xl px-6 py-8 sm:p-8 backdrop-blur-xl flex flex-col justify-between sm:justify-center transition-all">
+    <div className="relative overflow-hidden min-h-[100dvh] w-full flex flex-col justify-center sm:items-center p-0 sm:p-4 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950">
+      {/* Ambient decorative glows */}
+      <div className="pointer-events-none hidden sm:block absolute -top-24 -left-24 w-96 h-96 rounded-full bg-emerald-500/20 blur-3xl" />
+      <div className="pointer-events-none hidden sm:block absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-teal-500/15 blur-3xl" />
+
+      <div className="relative w-full sm:max-w-md min-h-[100dvh] sm:min-h-0 bg-white/95 dark:bg-slate-900/95 sm:border sm:border-white/20 dark:sm:border-slate-700/60 sm:rounded-3xl shadow-2xl shadow-black/40 px-6 py-8 sm:p-8 backdrop-blur-xl flex flex-col justify-between sm:justify-center transition-all animate-fade-in">
         
         {/* Top Header & Logo Branding */}
         <div className="text-center pt-4 sm:pt-0 mb-6 sm:mb-8">
