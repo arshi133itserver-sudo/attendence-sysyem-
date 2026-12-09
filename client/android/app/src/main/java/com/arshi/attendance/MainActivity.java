@@ -32,16 +32,17 @@ class WhatsAppSharePlugin extends Plugin {
             Intent sendIntent = new Intent();
             sendIntent.setAction(Intent.ACTION_SEND);
             sendIntent.putExtra(Intent.EXTRA_TEXT, text != null ? text : "");
+            sendIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
             if (base64Image != null && base64Image.contains(",")) {
                 String cleanBase64 = base64Image.substring(base64Image.indexOf(",") + 1);
                 byte[] decodedBytes = Base64.decode(cleanBase64, Base64.DEFAULT);
                 File cacheDir = getContext().getCacheDir();
-                File imageFile = new File(cacheDir, "attendance_punch.jpg");
-                FileOutputStream fos = new FileOutputStream(imageFile);
-                fos.write(decodedBytes);
-                fos.flush();
-                fos.close();
+                File imageFile = new File(cacheDir, "attendance_punch_" + System.currentTimeMillis() + ".jpg");
+                try (FileOutputStream fos = new FileOutputStream(imageFile)) {
+                    fos.write(decodedBytes);
+                    fos.flush();
+                }
 
                 Uri contentUri = FileProvider.getUriForFile(
                     getContext(),

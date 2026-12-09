@@ -201,8 +201,9 @@ class WhatsAppService {
         mapsLink,
         `💬 *Staff Note:* _"${remarks || 'Selfie punch submitted from App'}"_`,
         '━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
-        '⚡ *Status:* ⏳ *Pending Admin Approval*',
-        '👉 _Please check Admin Dashboard to verify and approve/reject._'
+        request?.status === 'Approved'
+          ? '✅ *Status:* *APPROVED & RECORDED IN SYSTEM*'
+          : '⚡ *Status:* ⏳ *Pending Admin Approval*'
       ].filter(Boolean).join('\n');
 
       // 2. Send via Baileys if connected

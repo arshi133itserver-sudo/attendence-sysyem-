@@ -18,9 +18,8 @@ import {
   MessageCircle
 } from 'lucide-react';
 import { attendanceRequestApi } from '../services/api';
-import { Capacitor, registerPlugin } from '@capacitor/core';
-
-const WhatsAppShare = registerPlugin('WhatsAppShare');
+import { Capacitor } from '@capacitor/core';
+import { shareSelfiePunchToWhatsApp } from '../services/whatsappShareService';
 
 export default function SelfiePunchModal({ isOpen, onClose, onSubmitted, employee }) {
   const [stream, setStream] = useState(null);
@@ -211,79 +210,21 @@ export default function SelfiePunchModal({ isOpen, onClose, onSubmitted, employe
     ctx.fillText(geoBadge, canvasWidth - ctx.measureText(geoBadge).width - 16, bannerY + 66);
   };
 
-  // Direct Forward to Company WhatsApp Group from Mobile
+  // Direct Forward to Company WhatsApp Group from Mobile / Browser with Selfie Photo
   const handleForwardToWhatsApp = async (photoOverride = null, typeOverride = null) => {
-    const photo = photoOverride || capturedPhoto;
-    const pType = typeOverride || requestedType;
-    const empName = employee?.fullName || 'Staff Member';
-    const empId = employee?.employeeId || 'ID';
-    const now = new Date();
-    const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
-    const dateStr = now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-
-    let locLines = '';
-    if (location && location.latitude && location.longitude) {
-      const lat = Number(location.latitude).toFixed(6);
-      const lng = Number(location.longitude).toFixed(6);
-      const acc = location.accuracy ? ` (±${location.accuracy}m)` : '';
-      locLines = `📍 *GPS:* ${lat}, ${lng}${acc}\n🗺️ *Google Maps:* https://www.google.com/maps?q=${lat},${lng}\n`;
-    }
-
-    const shareText = [
-      '📸 *ARSHI ENTERPRISES — SELFIE ATTENDANCE PUNCH*',
-      '━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
-      `👤 *Staff:* *${empName}* (\`${empId}\`)`,
-      `⏱️ *Punch:* *CLOCK ${pType}* (${pType === 'IN' ? 'Office Entry' : 'Office Exit'})`,
-      `📅 *Date & Time:* ${dateStr} • *${timeStr} IST*`,
-      locLines,
-      `💬 *Note:* _"${remarks.trim() || 'Direct Selfie Punch'}"_`,
-      '━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
-      '✅ *Status: DIRECTLY RECORDED IN SYSTEM*'
-    ].filter(Boolean).join('\n');
-
-    // 1. Android APK Native Share via our WhatsAppShare Plugin (Attaches real image + caption)
-    if (Capacitor.isNativePlatform()) {
-      try {
-        await WhatsAppShare.share({
-          photo: photo,
-          text: shareText
-        });
-        return;
-      } catch (nativeErr) {
-        console.warn('Native WhatsAppShare error:', nativeErr);
-      }
-    }
-
-    // 2. Web browser: Web Share API if supported
-    if (photo && navigator.canShare) {
-      try {
-        const res = await fetch(photo);
-        const blob = await res.blob();
-        const file = new File([blob], `Arshi_Attendance_${empId}_${pType}.jpg`, { type: 'image/jpeg' });
-
-        if (navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            files: [file],
-            title: `Attendance Punch - ${empName}`,
-            text: shareText
-          });
-          return;
-        }
-      } catch (shareErr) {
-        console.warn('Native share error or dismissed:', shareErr.message);
-      }
-    }
-
-    // 3. Fallback: Open WhatsApp API in new window (NEVER window.location.href)
-    try {
-      const webWaUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
-      window.open(webWaUrl, '_blank', 'noopener,noreferrer');
-    } catch (e) {
-      console.warn('WhatsApp fallback window open failed:', e);
-    }
+    await shareSelfiePunchToWhatsApp({
+      photo: photoOverride || capturedPhoto,
+      employeeName: employee?.fullName || 'Staff Member',
+      employeeId: employee?.employeeId || 'ID',
+      punchType: typeOverride || requestedType,
+      timestamp: new Date(),
+      location,
+      remarks: remarks.trim() || 'Direct Selfie Punch',
+      statusLabel: 'DIRECTLY RECORDED IN SYSTEM'
+    });
   };
 
-  // Instant Capture + Punch + Auto-Share to WhatsApp in 1 Action
+  // Instant Capture + Save Attendance + Auto-Share Selfie to WhatsApp in 1 Action
   const handleCaptureAndPunch = async () => {
     if (!videoRef.current) return;
     const video = videoRef.current;
@@ -319,7 +260,6 @@ export default function SelfiePunchModal({ isOpen, onClose, onSubmitted, employe
     setLoading(true);
     setError('');
 
-    // Launch attendance recording
     const payload = {
       requestedType,
       selfiePhoto: dataUrl,
@@ -332,8 +272,10 @@ export default function SelfiePunchModal({ isOpen, onClose, onSubmitted, employe
       } : null
     };
 
-    const submitPromise = attendanceRequestApi.submitSelfie(payload)
-      .then((res) => {
+    try {
+      if (Capacitor.isNativePlatform()) {
+        // On Android APK: Save attendance first so app switch to WhatsApp never interrupts the API save
+        const res = await attendanceRequestApi.submitSelfie(payload);
         setSuccessMessage(res.message || `Attendance marked! Clock ${requestedType} recorded successfully.`);
         setSubmittedPunch({
           requestedType,
@@ -343,23 +285,31 @@ export default function SelfiePunchModal({ isOpen, onClose, onSubmitted, employe
           time: new Date()
         });
         if (onSubmitted) onSubmitted(res);
-      })
-      .catch((err) => {
-        console.error('Punch save error:', err);
-        setError(err.message || 'Failed to record selfie attendance.');
-      })
-      .finally(() => {
-        setLoading(false);
-      });
 
-    // Instantly trigger WhatsApp share on click gesture
-    try {
-      await handleForwardToWhatsApp(dataUrl, requestedType);
-    } catch (shareErr) {
-      console.warn('Auto WhatsApp share error:', shareErr);
+        await handleForwardToWhatsApp(dataUrl, requestedType);
+      } else {
+        // On Web Browser: Trigger Web Share within user gesture while saving in parallel
+        const submitPromise = attendanceRequestApi.submitSelfie(payload).then((res) => {
+          setSuccessMessage(res.message || `Attendance marked! Clock ${requestedType} recorded successfully.`);
+          setSubmittedPunch({
+            requestedType,
+            photo: dataUrl,
+            location,
+            remarks,
+            time: new Date()
+          });
+          if (onSubmitted) onSubmitted(res);
+        });
+
+        await handleForwardToWhatsApp(dataUrl, requestedType);
+        await submitPromise;
+      }
+    } catch (err) {
+      console.error('Punch save error:', err);
+      setError(err.message || 'Failed to record selfie attendance.');
+    } finally {
+      setLoading(false);
     }
-
-    await submitPromise;
   };
 
   // Capture photo without immediately submitting (for preview)

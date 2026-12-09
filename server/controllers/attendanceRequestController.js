@@ -337,6 +337,18 @@ exports.approveRequest = async (req, res) => {
       reason: 'Selfie verified by Admin'
     });
 
+    // Trigger WhatsApp alert with the selfie photo upon Admin approval as well
+    whatsappService.sendSelfiePunchAlert({
+      request,
+      employee,
+      cleanType,
+      snapTime,
+      remarks: request.remarks,
+      location: request.location
+    }).catch(err => {
+      console.warn('⚠️ [WhatsApp] Approval alert failed:', err.message);
+    });
+
     return res.status(200).json({
       success: true,
       message: `Selfie ${cleanType} attendance approved successfully for ${employee.fullName}!`,

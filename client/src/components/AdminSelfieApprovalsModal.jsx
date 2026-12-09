@@ -12,9 +12,11 @@ import {
   Layers,
   Check,
   MessageSquare,
-  ShieldCheck
+  ShieldCheck,
+  MessageCircle
 } from 'lucide-react';
 import { attendanceRequestApi } from '../services/api';
+import { shareSelfiePunchToWhatsApp } from '../services/whatsappShareService';
 
 export default function AdminSelfieApprovalsModal({ isOpen, onClose, onActionSuccess }) {
   const [requests, setRequests] = useState([]);
@@ -268,62 +270,90 @@ export default function AdminSelfieApprovalsModal({ isOpen, onClose, onActionSuc
                     </div>
                   )}
 
-                  {/* Action Buttons for Pending Requests */}
-                  {isPending && (
-                    <div className="flex items-center justify-end gap-3 pt-2">
-                      {rejectionModalId === req._id ? (
-                        <div className="flex items-center gap-2 w-full sm:w-auto">
-                          <input
-                            type="text"
-                            placeholder="Rejection reason..."
-                            value={rejectionReason}
-                            onChange={(e) => setRejectionReason(e.target.value)}
-                            className="px-3 py-1.5 rounded-xl border border-rose-300 dark:border-rose-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none w-48"
-                          />
-                          <button
-                            onClick={() => handleReject(req._id)}
-                            disabled={actionLoadingId === req._id}
-                            className="px-3 py-1.5 rounded-xl bg-rose-600 text-white font-bold text-xs"
-                          >
-                            Confirm Reject
-                          </button>
-                          <button
-                            onClick={() => setRejectionModalId(null)}
-                            className="p-1.5 text-slate-400"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        </div>
-                      ) : (
-                        <>
-                          <button
-                            onClick={() => {
-                              setRejectionModalId(req._id);
-                              setRejectionReason('Photo unclear or mismatch');
-                            }}
-                            disabled={actionLoadingId === req._id}
-                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold transition-all disabled:opacity-50"
-                          >
-                            <XCircle className="w-4 h-4" />
-                            <span>Reject (अस्वीकार)</span>
-                          </button>
+                  {/* Share Selfie + Attendance to WhatsApp + Action Buttons */}
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        shareSelfiePunchToWhatsApp({
+                          photo: req.selfiePhoto,
+                          employeeName: emp.fullName || 'Staff Member',
+                          employeeId: emp.employeeId || 'ID',
+                          punchType: req.requestedType || 'IN',
+                          timestamp: req.requestTime || req.createdAt,
+                          location: req.location,
+                          remarks: req.remarks,
+                          statusLabel:
+                            req.status === 'Approved'
+                              ? 'APPROVED & RECORDED IN SYSTEM'
+                              : req.status === 'Rejected'
+                              ? 'REJECTED BY ADMIN'
+                              : 'SELFIE VERIFICATION LOGGED'
+                        })
+                      }
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white text-xs font-extrabold shadow-sm shadow-[#25D366]/30 transition-all active:scale-95"
+                      title="Share Selfie Photo & Details to WhatsApp"
+                    >
+                      <MessageCircle className="w-4 h-4 fill-current" />
+                      <span>Share on WhatsApp (Selfie + Details)</span>
+                    </button>
 
-                          <button
-                            onClick={() => handleApprove(req._id)}
-                            disabled={actionLoadingId === req._id}
-                            className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-black shadow-md shadow-emerald-600/30 transition-all disabled:opacity-50"
-                          >
-                            <CheckCircle className="w-4 h-4" />
-                            <span>
-                              {actionLoadingId === req._id
-                                ? 'Approving...'
-                                : 'Approve Attendance (स्वीकृत करें)'}
-                            </span>
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  )}
+                    {isPending && (
+                      <div className="flex items-center justify-end gap-3">
+                        {rejectionModalId === req._id ? (
+                          <div className="flex items-center gap-2 w-full sm:w-auto">
+                            <input
+                              type="text"
+                              placeholder="Rejection reason..."
+                              value={rejectionReason}
+                              onChange={(e) => setRejectionReason(e.target.value)}
+                              className="px-3 py-1.5 rounded-xl border border-rose-300 dark:border-rose-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none w-48"
+                            />
+                            <button
+                              onClick={() => handleReject(req._id)}
+                              disabled={actionLoadingId === req._id}
+                              className="px-3 py-1.5 rounded-xl bg-rose-600 text-white font-bold text-xs"
+                            >
+                              Confirm Reject
+                            </button>
+                            <button
+                              onClick={() => setRejectionModalId(null)}
+                              className="p-1.5 text-slate-400"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => {
+                                setRejectionModalId(req._id);
+                                setRejectionReason('Photo unclear or mismatch');
+                              }}
+                              disabled={actionLoadingId === req._id}
+                              className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold transition-all disabled:opacity-50"
+                            >
+                              <XCircle className="w-4 h-4" />
+                              <span>Reject (अस्वीकार)</span>
+                            </button>
+
+                            <button
+                              onClick={() => handleApprove(req._id)}
+                              disabled={actionLoadingId === req._id}
+                              className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-black shadow-md shadow-emerald-600/30 transition-all disabled:opacity-50"
+                            >
+                              <CheckCircle className="w-4 h-4" />
+                              <span>
+                                {actionLoadingId === req._id
+                                  ? 'Approving...'
+                                  : 'Approve Attendance (स्वीकृत करें)'}
+                              </span>
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               );
             })
