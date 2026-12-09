@@ -142,197 +142,190 @@ export default function StaffPortal() {
     year: 'numeric'
   }).format(currentTime);
 
-  return (
-    <div className="space-y-5 sm:space-y-6 pb-24 lg:pb-8 animate-fade-in">
-      {/* Top Welcome & Live IST Clock Bar */}
-      <div className="pro-toolbar flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500/20 to-teal-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 flex items-center justify-center font-bold shadow-sm">
-            <Sparkles className="w-5 h-5 text-emerald-500" />
-          </div>
-          <div>
-            <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-              <span>Namaste, {employee.fullName || user?.name || 'Staff Member'}!</span>
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Personal attendance overview & instant selfie portal
-            </p>
-          </div>
-        </div>
+  const showSeparateDept =
+    employee.department &&
+    employee.department.trim().toLowerCase() !== (employee.designation || '').trim().toLowerCase();
 
-        {/* Live IST Time Badge */}
-        <div className="flex items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 font-mono text-xs font-bold text-slate-800 dark:text-slate-200 tabular-nums">
-            <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>{istTimeString}</span>
-            <span className="text-slate-400">|</span>
-            <span className="text-slate-500 dark:text-slate-400 font-medium">{istDateString}</span>
+  return (
+    <div className="space-y-4 sm:space-y-6 pb-24 lg:pb-8 animate-fade-in">
+      {/* Staff Hero Profile Portfolio Card (Unified Header + Live IST Clock + Clean Actions) */}
+      <div className="bg-gradient-to-br from-[#0B1526] via-[#0E1E2E] to-[#063B2F] border border-emerald-500/25 rounded-3xl p-4 sm:p-7 text-white shadow-xl shadow-slate-950/25 relative overflow-hidden">
+        {/* Background ambient glow decoration */}
+        <div className="absolute -right-20 -bottom-20 w-64 h-64 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -top-16 w-48 h-48 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        {/* Top Live Clock & Sync Strip inside Hero */}
+        <div className="relative z-10 flex items-center justify-between gap-2 pb-3.5 mb-4 border-b border-white/10">
+          <div className="flex items-center gap-2 text-[11px] font-mono font-semibold text-slate-200 tabular-nums min-w-0">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+            <span className="text-emerald-300 font-bold whitespace-nowrap">{istTimeString}</span>
+            <span className="text-white/25">•</span>
+            <span className="text-slate-300 truncate">{istDateString}</span>
           </div>
 
           <button
             onClick={() => fetchStaffData(true)}
             disabled={refreshing}
-            className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60 transition-colors active:scale-95"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/10 text-[11px] font-bold text-slate-200 transition-colors active:scale-95 shrink-0"
             title="Refresh Attendance Data"
           >
-            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-emerald-600' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-emerald-400 ${refreshing ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">Refresh</span>
           </button>
         </div>
-      </div>
 
-      {/* Staff Hero Profile Portfolio Card */}
-      <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 border border-emerald-500/25 rounded-3xl p-5 sm:p-7 text-white shadow-xl shadow-slate-950/20 relative overflow-hidden">
-        {/* Background glow decoration */}
-        <div className="absolute -right-20 -bottom-20 w-64 h-64 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -left-16 -top-16 w-48 h-48 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative z-10">
-          {/* Avatar and Essential Info */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-5 w-full lg:w-auto">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-5 relative z-10">
+          {/* Avatar and Essential Info (Always side-by-side cleanly) */}
+          <div className="flex items-start sm:items-center gap-3.5 sm:gap-5 min-w-0">
             <div className="relative shrink-0">
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 text-white font-black text-3xl sm:text-4xl flex items-center justify-center shadow-lg shadow-emerald-500/30 overflow-hidden border-2 border-white/20">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 text-white font-black text-2xl sm:text-3xl flex items-center justify-center shadow-lg shadow-emerald-500/30 overflow-hidden border-2 border-white/20 ring-4 ring-emerald-500/10">
                 {employee.profilePhoto ? (
                   <img src={employee.profilePhoto} alt="" className="w-full h-full object-cover" />
                 ) : (
                   (employee.fullName || user?.name || 'S').charAt(0).toUpperCase()
                 )}
               </div>
-              <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-400 border-2 border-slate-900 shadow" title="Active Staff" />
+              <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-[#0E1E2E] shadow" title="Active Staff" />
             </div>
 
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                <span className="text-[10px] uppercase font-bold tracking-widest px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                <span className="text-[9.5px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                   Verified Staff
                 </span>
-                <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-white/10 text-teal-200 border border-white/15">
-                  ID: {employee.employeeId || 'ARS-001'}
+                <span className="text-[9.5px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-white/10 text-teal-200 border border-white/15">
+                  {employee.employeeId || 'ARS-001'}
                 </span>
                 {employee.bloodGroup && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-500/30 flex items-center gap-1">
-                    <Droplets className="w-3 h-3 text-rose-400" />
+                  <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-500/30 inline-flex items-center gap-1">
+                    <Droplets className="w-2.5 h-2.5 text-rose-400" />
                     <span>{employee.bloodGroup}</span>
                   </span>
                 )}
               </div>
 
-              <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight break-words">
+              <h1 className="text-lg sm:text-2xl lg:text-3xl font-black text-white tracking-tight leading-snug break-words">
                 {employee.fullName || user?.name}
               </h1>
 
-              <p className="text-xs sm:text-sm text-slate-300 font-semibold mt-0.5">
-                {employee.designation || 'Staff'} • <span className="text-emerald-300">{employee.department || 'General'}</span>
+              <p className="text-xs sm:text-sm text-emerald-300 font-semibold mt-0.5 truncate">
+                {employee.designation || employee.department || 'Staff Member'}
+                {showSeparateDept && (
+                  <span className="text-slate-300 font-medium"> • {employee.department}</span>
+                )}
               </p>
 
-              {/* Personal details row */}
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3 text-xs text-slate-300">
-                <span className="flex items-center gap-1.5 font-mono text-emerald-400 font-medium">
-                  <CreditCard className="w-3.5 h-3.5" />
+              {/* Personal contact & RFID compact row */}
+              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 mt-2.5 text-[11px] text-slate-300">
+                <span className="inline-flex items-center gap-1 font-mono text-emerald-400 font-medium">
+                  <CreditCard className="w-3 h-3 shrink-0" />
                   <span>RFID: {employee.rfidCardUid || 'Unassigned'}</span>
                 </span>
-                {employee.email && (
-                  <span className="flex items-center gap-1.5 text-slate-300">
-                    <Mail className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{employee.email}</span>
+                {employee.mobileNumber && (
+                  <span className="inline-flex items-center gap-1 text-slate-300">
+                    <Phone className="w-3 h-3 text-slate-400 shrink-0" />
+                    <span>{employee.mobileNumber}</span>
                   </span>
                 )}
-                {employee.mobileNumber && (
-                  <span className="flex items-center gap-1.5 text-slate-300">
-                    <Phone className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{employee.mobileNumber}</span>
+                {employee.email && (
+                  <span className="hidden sm:inline-flex items-center gap-1 text-slate-300 truncate max-w-[220px]">
+                    <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                    <span className="truncate">{employee.email}</span>
                   </span>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Quick Action Buttons on Top Banner */}
-          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto justify-start lg:justify-end pt-3 lg:pt-0 border-t border-white/10 lg:border-t-0">
-            {/* Selfie Present Punch Button */}
+          {/* Balanced Action Buttons (Zero Awkward Wrapping on Phone) */}
+          <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto pt-3 lg:pt-0 border-t border-white/10 lg:border-t-0">
+            {/* Primary Full-width CTA on Mobile */}
             <button
               onClick={() => setSelfieModalOpen(true)}
-              className="flex-1 sm:flex-none justify-center px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-xs font-black transition-all flex items-center gap-2 shadow-lg shadow-emerald-500/30 active:scale-95"
+              className="w-full sm:w-auto justify-center px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white text-xs font-black tracking-wide whitespace-nowrap transition-all flex items-center gap-2 shadow-lg shadow-emerald-500/30 active:scale-[0.98]"
               title="Punch Attendance via Live Camera Selfie"
             >
-              <Camera className="w-4 h-4" />
-              <span>Selfie Punch</span>
+              <Camera className="w-4 h-4 shrink-0" />
+              <span>Selfie Attendance Punch</span>
             </button>
 
-            {/* My ID Card Modal Trigger */}
-            <button
-              onClick={() => setIdCardOpen(true)}
-              className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition-colors flex items-center gap-1.5 border border-white/15 active:scale-95 backdrop-blur-sm"
-              title="View & Print Official Staff ID Card"
-            >
-              <CreditCard className="w-4 h-4 text-emerald-300" />
-              <span>My ID Card</span>
-            </button>
+            {/* Symmetrical 3-Column Secondary Row */}
+            <div className="grid grid-cols-3 sm:flex items-center gap-2">
+              <button
+                onClick={() => setIdCardOpen(true)}
+                className="justify-center px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-[11px] font-bold whitespace-nowrap transition-colors flex items-center gap-1.5 border border-white/15 active:scale-95 backdrop-blur-sm"
+                title="View & Print Official Staff ID Card"
+              >
+                <CreditCard className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                <span>ID Card</span>
+              </button>
 
-            {/* Export Timesheets */}
-            <button
-              onClick={handleExportExcel}
-              className="px-3 py-2.5 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-md shadow-emerald-700/20 active:scale-95 border border-emerald-400/20"
-              title="Download Monthly Timesheet in Excel format"
-            >
-              <FileSpreadsheet className="w-4 h-4" />
-              <span>Excel</span>
-            </button>
-            <button
-              onClick={handleExportPdf}
-              className="px-3 py-2.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-md shadow-rose-700/20 active:scale-95 border border-rose-400/20"
-              title="Download Monthly Timesheet in PDF format"
-            >
-              <FileText className="w-4 h-4" />
-              <span>PDF</span>
-            </button>
+              <button
+                onClick={handleExportExcel}
+                className="justify-center px-3 py-2.5 rounded-xl bg-emerald-600/85 hover:bg-emerald-500 text-white text-[11px] font-bold whitespace-nowrap transition-all flex items-center gap-1.5 shadow-md shadow-emerald-700/20 active:scale-95 border border-emerald-400/25"
+                title="Download Monthly Timesheet in Excel format"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+                <span>Excel</span>
+              </button>
+
+              <button
+                onClick={handleExportPdf}
+                className="justify-center px-3 py-2.5 rounded-xl bg-rose-600/85 hover:bg-rose-500 text-white text-[11px] font-bold whitespace-nowrap transition-all flex items-center gap-1.5 shadow-md shadow-rose-700/20 active:scale-95 border border-rose-400/25"
+                title="Download Monthly Timesheet in PDF format"
+              >
+                <FileText className="w-3.5 h-3.5 shrink-0" />
+                <span>PDF</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Extended Employee Profile Details (DOB, Blood Group, Address, Emergency Contact) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-4 border-t border-white/10 text-xs relative z-10">
-          <div className="bg-white/5 backdrop-blur-sm rounded-xl p-3 border border-white/10">
-            <span className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1.5 mb-1">
-              <Droplets className="w-3 h-3 text-rose-400" />
+        {/* Extended Employee Profile Details (Even-height 2x2 grid on Mobile, 4-col on Desktop) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 mt-4 pt-4 border-t border-white/10 text-xs relative z-10">
+          <div className="bg-white/5 backdrop-blur-sm rounded-xl p-2.5 sm:p-3 border border-white/10">
+            <span className="text-[9.5px] uppercase font-bold text-slate-400 flex items-center gap-1.5 mb-1 whitespace-nowrap">
+              <Droplets className="w-3 h-3 text-rose-400 shrink-0" />
               <span>Blood Group</span>
             </span>
-            <span className="font-bold text-rose-300">
+            <span className="font-bold text-rose-300 block truncate">
               {employee.bloodGroup || 'Not specified'}
             </span>
           </div>
 
-          <div className="bg-white/5 backdrop-blur-sm rounded-xl p-3 border border-white/10">
-            <span className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1.5 mb-1">
-              <Cake className="w-3 h-3 text-amber-300" />
+          <div className="bg-white/5 backdrop-blur-sm rounded-xl p-2.5 sm:p-3 border border-white/10">
+            <span className="text-[9.5px] uppercase font-bold text-slate-400 flex items-center gap-1.5 mb-1 whitespace-nowrap">
+              <Cake className="w-3 h-3 text-amber-300 shrink-0" />
               <span>Date of Birth</span>
             </span>
-            <span className="font-semibold text-slate-100">
+            <span className="font-semibold text-slate-100 block truncate">
               {formattedDob || 'Not specified'}
             </span>
           </div>
 
-          <div className="bg-white/5 backdrop-blur-sm rounded-xl p-3 border border-white/10">
-            <span className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1.5 mb-1">
-              <PhoneCall className="w-3 h-3 text-emerald-300" />
-              <span>Emergency Contact</span>
+          <div className="bg-white/5 backdrop-blur-sm rounded-xl p-2.5 sm:p-3 border border-white/10">
+            <span className="text-[9.5px] uppercase font-bold text-slate-400 flex items-center gap-1.5 mb-1 whitespace-nowrap">
+              <PhoneCall className="w-3 h-3 text-emerald-300 shrink-0" />
+              <span>Emergency No.</span>
             </span>
-            <span className="font-mono font-semibold text-amber-200">
+            <span className="font-mono font-semibold text-amber-200 block truncate">
               {employee.emergencyContact || 'Not specified'}
             </span>
           </div>
 
-          <div className="bg-white/5 backdrop-blur-sm rounded-xl p-3 border border-white/10">
-            <span className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1.5 mb-1">
-              <Calendar className="w-3 h-3 text-sky-300" />
-              <span>Date of Joining</span>
+          <div className="bg-white/5 backdrop-blur-sm rounded-xl p-2.5 sm:p-3 border border-white/10">
+            <span className="text-[9.5px] uppercase font-bold text-slate-400 flex items-center gap-1.5 mb-1 whitespace-nowrap">
+              <Calendar className="w-3 h-3 text-sky-300 shrink-0" />
+              <span>Joined Date</span>
             </span>
-            <span className="font-semibold text-slate-100">
+            <span className="font-semibold text-slate-100 block truncate">
               {formattedJoiningDate || 'Active'}
             </span>
           </div>
         </div>
 
         {employee.address && (
-          <div className="mt-3 flex items-center gap-2 text-xs text-slate-300 bg-white/5 px-3.5 py-2.5 rounded-xl border border-white/10 relative z-10">
+          <div className="mt-2.5 flex items-center gap-2 text-[11px] text-slate-300 bg-white/5 px-3 py-2 rounded-xl border border-white/10 relative z-10">
             <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span className="truncate">
               <strong className="text-white">Address:</strong> {employee.address}
