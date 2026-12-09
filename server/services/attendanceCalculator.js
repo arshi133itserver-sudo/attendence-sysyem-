@@ -86,8 +86,9 @@ function recalculateAttendance(attendanceDoc, settings, employee = null) {
       let outD = new Date(session.outTime);
       const inD = new Date(session.inTime);
 
-      // Smart detection: If outTime <= inTime on the same date and outTime was entered in 12-hr format (e.g. 06:00 instead of 18:00)
-      if (outD <= inD) {
+      // Smart detection: ONLY for explicit manual corrections where outD < inD (e.g. 06:00 typed instead of 18:00),
+      // never trigger on equal timestamps (outD === inD) or automated RFID/Selfie punches
+      if (attendanceDoc.isManualCorrection && outD < inD) {
         const potentialOut = new Date(outD.getTime() + 12 * 60 * 60 * 1000);
         if (potentialOut > inD && (potentialOut.getTime() - inD.getTime()) <= 16 * 60 * 60 * 1000) {
           outD = potentialOut;

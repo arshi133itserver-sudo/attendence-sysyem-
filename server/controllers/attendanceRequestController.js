@@ -8,6 +8,43 @@ const whatsappService = require('../services/whatsappService');
 const { recalculateAttendance, formatMinutes } = require('../services/attendanceCalculator');
 const { getLocalDateString } = require('../utils/dateUtils');
 
+// Shared helper to cleanly apply an IN/OUT punch onto an Attendance document without creating phantom +12h or orphan open sessions
+function applyPunchSession(attendance, cleanType, snapTime, deviceId) {
+  const sessions = attendance.sessions;
+
+  if (cleanType === 'IN') {
+    const existingOpen = sessions.find(s => !s.outTime);
+    if (!existingOpen) {
+      sessions.push({
+        inTime: snapTime,
+        outTime: null,
+        inDeviceId: deviceId,
+        durationMinutes: 0
+      });
+    }
+  } else if (cleanType === 'OUT') {
+    const openSession = [...sessions].reverse().find(s => !s.outTime);
+    if (openSession) {
+      openSession.outTime = snapTime;
+      openSession.outDeviceId = deviceId;
+      openSession.durationMinutes = Math.max(0, Math.round((snapTime - new Date(openSession.inTime)) / 60000));
+    } else if (sessions.length > 0) {
+      const lastSession = sessions[sessions.length - 1];
+      lastSession.outTime = snapTime;
+      lastSession.outDeviceId = deviceId;
+      lastSession.durationMinutes = Math.max(0, Math.round((snapTime - new Date(lastSession.inTime)) / 60000));
+    } else {
+      sessions.push({
+        inTime: snapTime,
+        outTime: snapTime,
+        inDeviceId: deviceId,
+        outDeviceId: deviceId,
+        durationMinutes: 0
+      });
+    }
+  }
+}
+
 // 1. Staff Submits Selfie Attendance Request
 exports.submitSelfieRequest = async (req, res) => {
   try {
@@ -88,34 +125,7 @@ exports.submitSelfieRequest = async (req, res) => {
         });
       }
 
-      const sessions = attendance.sessions;
-
-      if (cleanType === 'IN') {
-        sessions.push({
-          inTime: snapTime,
-          outTime: null,
-          inDeviceId: 'SELFIE_DIRECT',
-          durationMinutes: 0
-        });
-      } else if (cleanType === 'OUT') {
-        if (sessions.length > 0 && sessions[sessions.length - 1].outTime === null) {
-          const lastSession = sessions[sessions.length - 1];
-          lastSession.outTime = snapTime;
-          lastSession.outDeviceId = 'SELFIE_DIRECT';
-          lastSession.durationMinutes = Math.max(0, Math.round((snapTime - lastSession.inTime) / 60000));
-        } else {
-          const defaultInTime = new Date(`${dateStr}T09:00:00`);
-          let actualIn = defaultInTime;
-          if (snapTime < defaultInTime) actualIn = snapTime;
-          sessions.push({
-            inTime: actualIn,
-            outTime: snapTime,
-            inDeviceId: 'SELFIE_DIRECT',
-            outDeviceId: 'SELFIE_DIRECT',
-            durationMinutes: Math.max(0, Math.round((snapTime - actualIn) / 60000))
-          });
-        }
-      }
+      applyPunchSession(attendance, cleanType, snapTime, 'SELFIE_DIRECT');
 
       recalculateAttendance(attendance, setting, employee);
       await attendance.save();
@@ -264,35 +274,7 @@ exports.approveRequest = async (req, res) => {
       });
     }
 
-    const sessions = attendance.sessions;
-
-    if (cleanType === 'IN') {
-      sessions.push({
-        inTime: snapTime,
-        outTime: null,
-        inDeviceId: 'SELFIE_VERIFIED',
-        durationMinutes: 0
-      });
-    } else if (cleanType === 'OUT') {
-      if (sessions.length > 0 && sessions[sessions.length - 1].outTime === null) {
-        const lastSession = sessions[sessions.length - 1];
-        lastSession.outTime = snapTime;
-        lastSession.outDeviceId = 'SELFIE_VERIFIED';
-        lastSession.durationMinutes = Math.max(0, Math.round((snapTime - lastSession.inTime) / 60000));
-      } else {
-        // Create completed session with standard 9am or single out
-        const defaultInTime = new Date(`${dateStr}T09:00:00`);
-        let actualIn = defaultInTime;
-        if (snapTime < defaultInTime) actualIn = snapTime;
-        sessions.push({
-          inTime: actualIn,
-          outTime: snapTime,
-          inDeviceId: 'SELFIE_VERIFIED',
-          outDeviceId: 'SELFIE_VERIFIED',
-          durationMinutes: Math.max(0, Math.round((snapTime - actualIn) / 60000))
-        });
-      }
-    }
+    applyPunchSession(attendance, cleanType, snapTime, 'SELFIE_VERIFIED');
 
     attendance.isManualCorrection = true;
     attendance.correctionReason = `Approved Selfie Attendance (${cleanType})`;
