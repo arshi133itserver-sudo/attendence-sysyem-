@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { reportApi, attendanceApi } from '../services/api';
 import { exportMonthlyExcel, exportMonthlyPdf } from '../services/exportService';
@@ -104,6 +104,39 @@ export default function StaffPortal() {
     );
   };
 
+  const staffActionsRef = useRef({});
+  staffActionsRef.current = {
+    openSelfie: () => setSelfieModalOpen(true),
+    openIdCard: () => setIdCardOpen(true),
+    exportExcel: handleExportExcel,
+    exportPdf: handleExportPdf,
+    refreshData: () => fetchStaffData(true)
+  };
+
+  useEffect(() => {
+    const onStaffAction = (event) => {
+      const action = event?.detail;
+      if (action === 'overview') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else if (action === 'selfie') {
+        staffActionsRef.current.openSelfie?.();
+      } else if (action === 'id-card') {
+        staffActionsRef.current.openIdCard?.();
+      } else if (action === 'timesheet') {
+        const el = document.getElementById('staff-timesheet');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (action === 'export-excel') {
+        staffActionsRef.current.exportExcel?.();
+      } else if (action === 'export-pdf') {
+        staffActionsRef.current.exportPdf?.();
+      } else if (action === 'refresh') {
+        staffActionsRef.current.refreshData?.();
+      }
+    };
+    window.addEventListener('arshi:staff-action', onStaffAction);
+    return () => window.removeEventListener('arshi:staff-action', onStaffAction);
+  }, []);
+
   const filteredRecords = (reportData?.dailyRecords || []).filter(r => {
     if (activeFilter === 'EARLY') return r.isEarlyIn;
     if (activeFilter === 'LATE') return r.lateBy !== '--' || r.status === 'Late';
@@ -147,7 +180,7 @@ export default function StaffPortal() {
     employee.department.trim().toLowerCase() !== (employee.designation || '').trim().toLowerCase();
 
   return (
-    <div className="space-y-4 sm:space-y-6 pb-24 lg:pb-8 animate-fade-in">
+    <div className="space-y-4 sm:space-y-6 pb-4 lg:pb-8 animate-fade-in">
       {/* Staff Hero Profile Portfolio Card (Unified Header + Live IST Clock + Clean Actions) */}
       <div className="bg-gradient-to-br from-[#0B1526] via-[#0E1E2E] to-[#063B2F] border border-emerald-500/25 rounded-3xl p-4 sm:p-7 text-white shadow-xl shadow-slate-950/25 relative overflow-hidden">
         {/* Background ambient glow decoration */}
@@ -527,7 +560,7 @@ export default function StaffPortal() {
       )}
 
       {/* Monthly Timesheet Section (with Month Selector & Filter Tabs) */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-sm overflow-hidden">
+      <div id="staff-timesheet" className="scroll-mt-20 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-sm overflow-hidden">
         {/* Header with Month Input and Filter Tabs */}
         <div className="p-4 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
@@ -852,36 +885,6 @@ export default function StaffPortal() {
         onClose={() => setSelfieModalOpen(false)}
         onSubmitted={() => fetchStaffData(true)}
       />
-
-      {/* Native-feeling Sticky Mobile Action Bar (Phone / APK only) */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-slate-800/80 px-4 pt-2.5 pb-safe shadow-[0_-8px_24px_rgba(15,23,42,0.08)]">
-        <div className="max-w-md mx-auto flex items-center gap-2.5">
-          <button
-            onClick={() => setIdCardOpen(true)}
-            className="flex flex-col items-center justify-center px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-bold active:scale-95 transition-transform"
-          >
-            <CreditCard className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mb-0.5" />
-            <span>ID Card</span>
-          </button>
-
-          <button
-            onClick={() => setSelfieModalOpen(true)}
-            className="flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-500 text-white font-black text-xs shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
-          >
-            <Camera className="w-4 h-4" />
-            <span>Take Selfie & Punch</span>
-          </button>
-
-          <button
-            onClick={() => fetchStaffData(true)}
-            disabled={refreshing}
-            className="flex flex-col items-center justify-center px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-bold active:scale-95 transition-transform"
-          >
-            <RefreshCw className={`w-4 h-4 text-slate-600 dark:text-slate-300 mb-0.5 ${refreshing ? 'animate-spin text-emerald-600' : ''}`} />
-            <span>Sync</span>
-          </button>
-        </div>
-      </div>
     </div>
   );
 }

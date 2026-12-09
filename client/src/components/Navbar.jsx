@@ -5,13 +5,13 @@ import { useTheme } from '../context/ThemeContext';
 import { Sun, Moon, Radio, LogOut, Cpu, Clock, Tablet, Menu } from 'lucide-react';
 
 const ROUTE_TITLES = {
-  '/': 'Executive Dashboard',
-  '/employees': 'Employees & RFID',
+  '/': 'Dashboard',
+  '/employees': 'Employees',
   '/date-wise': 'Date Attendance',
   '/monthly': 'Monthly Reports',
-  '/staff-working-days': 'Working Days Summary',
-  '/raw-scans': 'Raw RFID Audit',
-  '/settings': 'System Settings',
+  '/staff-working-days': 'Working Days',
+  '/raw-scans': 'Raw RFID Scans',
+  '/settings': 'Settings',
   '/my-attendance': 'Staff Portal'
 };
 
@@ -24,6 +24,8 @@ export default function Navbar({ onOpenSimulator, onOpenSidebar }) {
 
   const pageTitle = ROUTE_TITLES[location.pathname] || (isAdmin ? 'Admin Portal' : 'Staff Portal');
   const avatarPhoto = user?.employee?.profilePhoto;
+  const shortName = (user?.name || 'User').split(' ')[0];
+  const staffCode = user?.employee?.employeeId;
 
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 1000);
@@ -31,29 +33,34 @@ export default function Navbar({ onOpenSimulator, onOpenSidebar }) {
   }, []);
 
   return (
-    <header className="h-16 pt-safe bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 px-3 sm:px-6 flex items-center justify-between sticky top-0 z-30 transition-colors shadow-sm shadow-slate-900/[0.03]">
+    <header className="fixed top-0 left-0 right-0 lg:left-64 min-h-[60px] sm:h-16 pt-safe bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 px-3 sm:px-6 flex items-center justify-between z-30 transition-colors shadow-sm shadow-slate-900/[0.04]">
       <div className="flex items-center gap-2 sm:gap-3.5 min-w-0">
         {/* Mobile Hamburger Menu Toggle Button */}
         <button
           onClick={onOpenSidebar}
-          className="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all"
+          className="lg:hidden p-2 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition-all shrink-0"
           title="Open Menu"
           aria-label="Open Menu"
         >
           <Menu className="w-5 h-5" />
         </button>
 
-        {/* Mobile Compact Brand / Page Title */}
+        {/* Mobile Compact Brand + Current Screen Title */}
         <div className="flex sm:hidden items-center gap-2 min-w-0">
           <img
             src="/arshi_logo.png"
-            alt=""
-            className="w-7 h-7 rounded-lg object-cover border border-emerald-500/30 shrink-0"
+            alt="Arshi Enterprises"
+            className="w-8 h-8 rounded-xl object-cover border border-emerald-500/30 shadow-sm shrink-0"
             onError={(e) => { e.target.style.display = 'none'; }}
           />
-          <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
-            {pageTitle}
-          </span>
+          <div className="min-w-0 leading-tight">
+            <p className="text-[11px] font-black tracking-wide uppercase text-slate-900 dark:text-white truncate">
+              ARSHI
+            </p>
+            <p className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 truncate">
+              {pageTitle}
+            </p>
+          </div>
         </div>
 
         {/* Live Clock Display (Visible on sm+) */}
@@ -112,21 +119,22 @@ export default function Navbar({ onOpenSimulator, onOpenSidebar }) {
           {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
         </button>
 
-        {/* User Badge */}
-        <div className="flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-800">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-400 text-white flex items-center justify-center font-black text-xs shadow-md shadow-emerald-500/25 ring-2 ring-emerald-500/20 overflow-hidden shrink-0">
+        {/* Visible User Pill on ALL Screens (shows Name + ID cleanly on Mobile & Desktop) */}
+        <div className="flex items-center gap-2 px-2 py-1 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-gradient-to-tr from-emerald-600 to-teal-400 text-white flex items-center justify-center font-black text-xs shadow-sm overflow-hidden shrink-0">
             {avatarPhoto ? (
               <img src={avatarPhoto} alt="" className="w-full h-full object-cover" />
             ) : (
               user?.name ? user.name.charAt(0).toUpperCase() : 'U'
             )}
           </div>
-          <div className="hidden md:block text-left text-xs">
-            <p className="font-semibold text-slate-900 dark:text-white leading-tight max-w-[120px] truncate">
-              {user?.name || 'User'}
+          <div className="text-left leading-tight max-w-[85px] sm:max-w-[130px] truncate">
+            <p className="font-bold text-slate-900 dark:text-white text-[11px] sm:text-xs truncate">
+              <span className="sm:hidden">{shortName}</span>
+              <span className="hidden sm:inline">{user?.name || 'User'}</span>
             </p>
-            <span className="text-[10px] uppercase font-bold text-emerald-600 dark:text-emerald-400">
-              {isAdmin ? 'Administrator' : 'Staff Employee'}
+            <span className="text-[9.5px] font-mono uppercase font-bold text-emerald-600 dark:text-emerald-400 block truncate">
+              {isAdmin ? 'Admin' : staffCode || 'Staff'}
             </span>
           </div>
         </div>
@@ -134,7 +142,7 @@ export default function Navbar({ onOpenSimulator, onOpenSidebar }) {
         {/* Logout */}
         <button
           onClick={logout}
-          className="p-2 rounded-xl text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+          className="p-2 rounded-xl bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors active:scale-95"
           title="Sign Out"
         >
           <LogOut className="w-4 h-4" />

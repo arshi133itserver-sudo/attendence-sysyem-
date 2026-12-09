@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
+import MobileBottomNav from './components/MobileBottomNav';
 import LiveScanSimulator from './components/LiveScanSimulator';
 import AttendanceModal from './components/AttendanceModal';
 import SplashScreen from './components/SplashScreen';
@@ -73,8 +74,8 @@ function ProtectedLayout() {
       {/* Sidebar Navigation */}
       <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 lg:pl-64">
+      {/* Main Content Area (pt-16 matches fixed top Navbar; pb-20 lg:pb-0 clears MobileBottomNav) */}
+      <div className="flex-1 flex flex-col min-w-0 lg:pl-64 pt-[60px] sm:pt-16 pb-20 lg:pb-0">
         <Navbar
           onOpenSidebar={() => setIsSidebarOpen(true)}
           onOpenSimulator={() => setIsSimulatorOpen(true)}
@@ -127,6 +128,9 @@ function ProtectedLayout() {
           </Routes>
         </main>
       </div>
+
+      {/* Mobile Viewport Bottom Navigation Bar (Outside any transform container) */}
+      <MobileBottomNav onOpenSidebar={() => setIsSidebarOpen(true)} />
 
       {/* Interactive RFID Simulator Modal */}
       <LiveScanSimulator

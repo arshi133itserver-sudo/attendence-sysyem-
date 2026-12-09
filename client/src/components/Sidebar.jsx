@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { dispatchStaffAction } from './MobileBottomNav';
 import {
   LayoutDashboard,
   Users,
@@ -13,8 +14,11 @@ import {
   Tablet,
   X,
   CreditCard,
-  User,
-  ClipboardList
+  ClipboardList,
+  Camera,
+  CalendarDays,
+  FileText,
+  RefreshCw
 } from 'lucide-react';
 
 export default function Sidebar({ isOpen, onClose }) {
@@ -48,9 +52,20 @@ export default function Sidebar({ isOpen, onClose }) {
       ]
     : [
         {
-          label: 'Staff Portal',
+          label: 'Staff Quick Menu',
           items: [
-            { name: 'My Attendance Portal', path: '/my-attendance', icon: UserCheck }
+            { name: 'My Attendance Overview', action: 'overview', icon: UserCheck },
+            { name: 'Selfie Attendance Punch', action: 'selfie', icon: Camera },
+            { name: 'My Official ID Card', action: 'id-card', icon: CreditCard },
+            { name: 'Daily Timesheet', action: 'timesheet', icon: CalendarDays }
+          ]
+        },
+        {
+          label: 'Downloads & Sync',
+          items: [
+            { name: 'Export Excel Timesheet', action: 'export-excel', icon: FileSpreadsheet },
+            { name: 'Export PDF Report', action: 'export-pdf', icon: FileText },
+            { name: 'Sync Latest Data', action: 'refresh', icon: RefreshCw }
           ]
         }
       ];
@@ -129,6 +144,22 @@ export default function Sidebar({ isOpen, onClose }) {
               </p>
               {section.items.map((item) => {
                 const Icon = item.icon;
+                if (item.action) {
+                  return (
+                    <button
+                      key={item.action}
+                      type="button"
+                      onClick={() => {
+                        dispatchStaffAction(item.action);
+                        onClose();
+                      }}
+                      className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/10 transition-all duration-150 text-left"
+                    >
+                      <Icon className="w-4 h-4 shrink-0 text-emerald-400" />
+                      <span>{item.name}</span>
+                    </button>
+                  );
+                }
                 return (
                   <NavLink
                     key={item.path}
