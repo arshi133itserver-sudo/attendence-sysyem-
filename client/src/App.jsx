@@ -6,6 +6,7 @@ import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
 import LiveScanSimulator from './components/LiveScanSimulator';
 import AttendanceModal from './components/AttendanceModal';
+import SplashScreen from './components/SplashScreen';
 import { clearApiCache } from './services/api';
 
 import Login from './pages/Login';
@@ -149,6 +150,7 @@ export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
+        <SplashScreen />
         <Router>
           <Routes>
             <Route path="/login" element={<Login />} />
