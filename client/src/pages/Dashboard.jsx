@@ -324,7 +324,7 @@ export default function Dashboard({ onOpenSimulator, onOpenAttendanceModal }) {
           <button
             onClick={() => {
               clearApiCache();
-              fetchData(false);
+              fetchData(false, true);
             }}
             disabled={loading}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold transition-all shadow-sm"
@@ -548,7 +548,7 @@ export default function Dashboard({ onOpenSimulator, onOpenAttendanceModal }) {
         />
         <StatsCard
           title="Total Hours Today"
-          value={stats?.totalWorkingHoursFormatted || '0h 00m'}
+          value={stats?.totalHoursToday || stats?.totalWorkingHoursFormatted || '0h 00m'}
           subtext="Aggregated workplace hours"
           icon={Clock}
           color="brand"
@@ -582,7 +582,7 @@ export default function Dashboard({ onOpenSimulator, onOpenAttendanceModal }) {
 
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={charts?.weeklyTrend || []} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <BarChart data={charts?.weeklyTrend || charts?.weeklyAttendance || []} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                 <XAxis dataKey="day" stroke="#94a3b8" fontSize={11} tickLine={false} />
                 <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} />
@@ -616,22 +616,25 @@ export default function Dashboard({ onOpenSimulator, onOpenAttendanceModal }) {
           </div>
 
           <div className="space-y-4 flex-1 flex flex-col justify-center">
-            {(charts?.departmentDistribution || []).map((dept) => (
-              <div key={dept.department} className="space-y-1.5">
-                <div className="flex justify-between text-xs font-semibold">
-                  <span className="text-slate-700 dark:text-slate-300">{dept.department}</span>
-                  <span className="font-mono text-slate-500 dark:text-slate-400">
-                    {dept.present}/{dept.total} ({dept.attendanceRate}%)
-                  </span>
+            {(charts?.departmentDistribution || []).map((dept) => {
+              const rate = dept.attendanceRate ?? dept.percentage ?? 0;
+              return (
+                <div key={dept.department} className="space-y-1.5">
+                  <div className="flex justify-between text-xs font-semibold">
+                    <span className="text-slate-700 dark:text-slate-300">{dept.department}</span>
+                    <span className="font-mono text-slate-500 dark:text-slate-400">
+                      {dept.present}/{dept.total} ({rate}%)
+                    </span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                      style={{ width: `${rate}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-brand-600 transition-all duration-500"
-                    style={{ width: `${dept.attendanceRate}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>
@@ -766,7 +769,7 @@ export default function Dashboard({ onOpenSimulator, onOpenAttendanceModal }) {
       <AdminSelfieApprovalsModal
         isOpen={selfieApprovalsOpen}
         onClose={() => setSelfieApprovalsOpen(false)}
-        onActionSuccess={() => fetchData(true)}
+        onActionSuccess={() => fetchData(true, true)}
       />
     </div>
   );

@@ -136,9 +136,12 @@ exports.getDashboardStats = async (req, res) => {
         total,
         present,
         absent,
-        percentage
+        percentage,
+        attendanceRate: percentage
       };
     });
+
+    const formattedTotalHours = formatMinutes(totalMinutesToday);
 
     return res.status(200).json({
       success: true,
@@ -149,11 +152,13 @@ exports.getDashboardStats = async (req, res) => {
         currentlyWorking,
         lateArrivals,
         earlyDepartures,
-        totalHoursToday: formatMinutes(totalMinutesToday),
+        totalHoursToday: formattedTotalHours,
+        totalWorkingHoursFormatted: formattedTotalHours,
         monthlyAttendancePercentage
       },
       charts: {
         weeklyAttendance: weeklyChartData,
+        weeklyTrend: weeklyChartData,
         departmentDistribution,
         workingHoursComparison
       }
